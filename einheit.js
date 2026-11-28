@@ -54,8 +54,82 @@ function mergeUnits(a, b) {
 }
 const unitKey = (s) => JSON.stringify([(s?.entries || []).map((x) => `${x.id}@${x.updatedAt}`).sort(), [...(s?.deleted || [])].sort()]);
 /** Von runSync() (app.js) aufgerufen. true = lokal hat sich etwas geändert. */
+/* ---------- Uhrzeit geplanter Einheiten (Wunsch des Nutzers 28.11.2026, seit v58) ----------
+   Die Action setzt die Uhrzeit nach training/plan_zeiten.py: eigene Änderung (diese Datei) > Standardzeit (plan-zeiten.json,
+   nur im Daten-Repository) > Pushing Limits; in daily.json → planned[].time steht schon die Standardzeit. Hier ändert man sie
+   pro Einheit: plan-uhrzeiten.json → times[uid] = { date, time, updatedAt } (leere time = zurückgesetzt; gilt nur am selben Tag).
+   Je uid gewinnt das neueste updatedAt. Milon nutzt die Änderung sofort (Anzeige, Wetter aus der stündlichen Vorhersage). */
+const PZ_PATH = 'plan-uhrzeiten.json';
+const PZ_KEY = 'milon.plan.uhrzeiten.v1';
+const pzTimes = () => { const t = store.get(PZ_KEY, {}); return t && typeof t === 'object' ? t : {}; };
+function mergePz(a, b) {
+  const out = { ...(a?.times || {}) };
+  for (const [uid, v] of Object.entries(b?.times || {})) if (!out[uid] || String(v?.updatedAt || '') > String(out[uid].updatedAt || '')) out[uid] = v;
+  return { app: 'milon-plan-uhrzeiten', version: 1, info: b?.info || a?.info, times: out };
+}
+const pzKey = (s) => JSON.stringify(Object.entries(s?.times || {}).map(([k, v]) => `${k}@${v?.updatedAt}`).sort());
+async function syncPlanZeiten() {
+  const local = { app: 'milon-plan-uhrzeiten', version: 1, times: pzTimes() };
+  const res = await GHSync.syncFile(PZ_PATH, { local, merge: mergePz, equals: (x, y) => pzKey(x) === pzKey(y), message: 'Milon: Uhrzeiten geplanter Einheiten' });
+  const merged = mergePz(local, res.data);
+  store.set(PZ_KEY, merged.times);
+  if (pzKey(merged) !== pzKey(res.data)) sync.again = true;
+}
+/** Wirksame Uhrzeit einer Plan-Einheit: eigene Änderung (gleicher Tag) oder die Zeit aus daily.json (Standard/Pushing Limits). */
+function planTimeOf(uid, date, fallback) {
+  const o = uid ? pzTimes()[uid] : null;
+  return o?.time && o.date === date ? o.time : (fallback && fallback !== '00:00' ? fallback : '');
+}
+const planTimeOwn = (uid, date) => { const o = uid ? pzTimes()[uid] : null; return !!(o?.time && o.date === date); };
+/** Knopf mit der Uhrzeit (antippen = ändern). p = Plan-Einheit aus daily.json (uid, time, title). */
+function planTimeBtnHtml(p, date) {
+  if (!p?.uid) return '';
+  const t = planTimeOf(p.uid, date, p.time);
+  const own = planTimeOwn(p.uid, date);
+  return `<button type="button" class="btn btn-ghost btn-sm pz-btn ${own ? 'is-own' : ''}" data-act="u-time" data-uid="${esc(p.uid)}" data-date="${esc(date)}"
+    data-std="${esc(p.time && p.time !== '00:00' ? p.time : '')}" data-title="${esc(p.title || '')}" aria-label="${esc(`Uhrzeit ${t || 'festlegen'}: ${p.title || ''} – ändern`)}">${esc(t || 'Uhrzeit')}</button>`;
+}
+function savePlanTime(uid, date, time) {
+  store.set(PZ_KEY, { ...pzTimes(), [uid]: { date, time: time || '', updatedAt: new Date().toISOString() } });
+  scheduleSync(800);
+}
+function planTimeModal(el) {
+  const { uid, date, std, title } = el.dataset;
+  const cur = planTimeOf(uid, date, std);
+  modalRoot.innerHTML = `<div class="modal-backdrop">
+    <form class="modal" role="dialog" aria-modal="true" aria-labelledby="pz-title" novalidate>
+      <h2 id="pz-title">Uhrzeit</h2>
+      <p class="small muted">${esc(title)} · ${esc(dateShort(date))}. Gilt nur für diese Einheit; die Wettervorhersage passt sich an.</p>
+      <label class="pz-row">Start <input type="time" id="pz-time" value="${esc(cur)}" step="300"></label>
+      ${planTimeOwn(uid, date) ? `<button type="button" class="btn btn-ghost btn-sm" data-pz="reset">Zurück auf ${esc(std || 'Standard')}</button>` : ''}
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" data-pz="cancel">Abbrechen</button>
+        <button type="submit" class="btn btn-primary">Speichern</button>
+      </div>
+    </form>
+  </div>`;
+  const root = modalRoot.querySelector('.modal-backdrop');
+  const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+  const close = (changed) => { modalRoot.innerHTML = ''; document.removeEventListener('keydown', onKey, true); if (changed) rerenderCurrent(); };
+  root.addEventListener('click', (e) => {
+    if (e.target === root) { close(); return; }
+    const b = e.target.closest('button');
+    if (b?.dataset.pz === 'cancel') close();
+    else if (b?.dataset.pz === 'reset') { savePlanTime(uid, date, ''); close(true); }
+  });
+  root.querySelector('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = root.querySelector('#pz-time').value;
+    if (!/^\d{2}:\d{2}$/.test(v)) { close(); return; }
+    savePlanTime(uid, date, v === std ? '' : v);   // gleich der Standardzeit = keine eigene Änderung
+    close(true);
+  });
+  document.addEventListener('keydown', onKey, true);
+}
+
 async function syncUnitLog() {
   await loadMix();
+  try { await syncPlanZeiten(); } catch { sync.again = true; }
   if (typeof loadKleidung === 'function') await loadKleidung();   // kleidung.js: Modell + Wetter je Einheit
   if (typeof syncKleidungRegeln === 'function') { try { await syncKleidungRegeln(); } catch { sync.again = true; } }   // kleidung-seite.js
   const before = unitKey(unitSnapshot());
@@ -119,12 +193,13 @@ const fmtScoops = (x) => { const w = Math.floor(x + 1e-9); const h = x - w >= 0.
 /** Aktionen im Seiteninhalt (data-act="u-…"). */
 function handleUnitAction(act, el) {
   if (act === 'u-open') { try { openUnitSheet(JSON.parse(el.dataset.u)); } catch { /* defekte Daten am Knopf */ } return true; }
+  if (act === 'u-time') { planTimeModal(el); return true; }
   return false;
 }
 
 /* ---------- Fenster ---------- */
 function openUnitSheet(it) {
-  const old = unitEntryFor(it);
+  let old = unitEntryFor(it);
   const st = {
     carbs: old?.carbs_g ?? null, parts: Array.isArray(old?.carbs_parts) ? old.carbs_parts.slice() : [], manual: false,
     fluid: old?.fluid_ml ?? null, gut: old?.gut || null, note: old?.note || '', rpe: old?.rpe ?? null, sodium: old?.sodium_mg ?? null,
@@ -180,7 +255,23 @@ function openUnitSheet(it) {
   </div>`;
   const root = modalRoot.querySelector('.u-backdrop');
   const form = root.querySelector('form');
-  const kl = klSt ? klBind(root, klSt) : null;
+  /** „Kleidung speichern“ im Abschnitt Kleidung: nur die Kleidung sofort zur Einheit speichern (übrige Felder erst mit „Speichern“). */
+  const saveClothing = (v) => {
+    const now = new Date().toISOString();
+    const cur = old ? getUnitEntries().find((x) => x.id === old.id) || old : null;
+    const entry = cur ? { ...cur, clothing: v, updatedAt: now } : {
+      id: unitIds(it)[0], date: it.date, sport: it.sport, title: it.title || '',
+      activityId: it.activityId ? String(it.activityId) : null, planUid: it.planUid || null,
+      carbs_g: null, carbs_parts: [], sodium_mg: null, fluid_ml: null, clothing: v, gut: null, note: '', rpe: null, createdAt: now, updatedAt: now };
+    if (!entry.id) { toast('Diese Einheit lässt sich noch nicht zuordnen.'); return; }
+    if (!cur && getUnitDeleted().includes(entry.id)) entry.id = `${entry.id}-${Date.now().toString(36)}`;
+    if (it.activityId && !entry.activityId) entry.activityId = String(it.activityId);
+    store.set(UNIT_KEYS.entries, [...getUnitEntries().filter((x) => x.id !== entry.id), entry]);
+    old = entry;
+    scheduleSync(400);
+    toast('Kleidung gespeichert.');
+  };
+  const kl = klSt ? klBind(root, klSt, { onSave: saveClothing }) : null;
   const $ = (id) => root.querySelector(`#${id}`);
   const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
   const close = () => { modalRoot.innerHTML = ''; document.removeEventListener('keydown', onKey, true); };
