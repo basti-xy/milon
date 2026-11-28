@@ -1096,9 +1096,12 @@ a.h-week:active { background: var(--fill); }
 .pz-btn.is-own { border-style: dashed; }
 .pz-row { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
 .pz-row input { font-size: 16px; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--tile); color: var(--ink); }
-.kl-suggest:empty { display: none; }
-.kl-suggest { margin: 10px 0; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; }
-.kl-suggest-list { margin: 6px 0 8px; padding-left: 18px; }
+.kl.is-draft .kl-body { opacity: .55; }   /* Vorschlag, noch nicht gespeichert */
+.kl.is-draft .kl-body:focus-within { opacity: .8; }
+.kl-save-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.kl.is-draft .kl-state { color: var(--text-2); }
+.kl:not(.is-draft) .kl-state { color: var(--good); }
+.kl:not([open]) .kl-save-row { display: none; }
 .kl-hint:empty { display: none; }
 .kl-take { margin-top: 6px; background: none; border: 1px dashed var(--line); border-radius: 16px; padding: 4px 10px; min-height: 32px; font: inherit; font-size: 12.5px; color: var(--text-2); text-align: left; cursor: pointer; }
 @media (max-width: 600px) {   /* iPhone: Knöpfe unter den Titel, sonst wird er abgeschnitten */
