@@ -275,20 +275,22 @@ function todoHtml(d, s, a, now) {
   for (const it of (day?.planned || []).filter((x) => x.sport !== 'strength')) {
     if (!it.done && it.min) openMin += it.min;
     const title = `${SPORT_NAME[it.sport] || 'Einheit'} · ${it.title}`;
+    const time = typeof planTimeOf === 'function' ? planTimeOf(it.uid, tKey, it.time) : (it.time !== '00:00' ? it.time : '');
     const ubtn = typeof unitBtnHtml === 'function' && (it.uid || it.activity_id)
-      ? unitBtnHtml({ date: tKey, sport: it.sport, title: it.title, planUid: it.uid || null, activityId: it.activity_id || null }) : '';
+      ? unitBtnHtml({ date: tKey, sport: it.sport, title: it.title, planUid: it.uid || null, activityId: it.activity_id || null, start: time || null, min: it.min || null }) : '';
+    const tbtn = !it.done && typeof planTimeBtnHtml === 'function' ? planTimeBtnHtml(it, tKey) : '';
     rows.push(`<div class="h-row ${it.done ? 'is-done' : ''}">
       <span class="sdot s-${esc(it.sport)}" aria-hidden="true"></span>
-      <div class="h-row-main">${it.desc ? `<details><summary><div class="h-row-title">${esc(title)}</div><div class="h-row-sub">${[it.min ? `${fmtHM(it.min / 60)} h` : '', it.time && it.time !== '00:00' ? it.time : '', 'aus dem Plan · Details'].filter(Boolean).join(' · ')}</div></summary><p class="h-row-desc">${esc(it.desc)}</p></details>`
+      <div class="h-row-main">${it.desc ? `<details><summary><div class="h-row-title">${esc(title)}</div><div class="h-row-sub">${[it.min ? `${fmtHM(it.min / 60)} h` : '', tbtn ? '' : time, 'aus dem Plan · Details'].filter(Boolean).join(' · ')}</div></summary><p class="h-row-desc">${esc(it.desc)}</p></details>`
         : `<div class="h-row-title">${esc(title)}</div><div class="h-row-sub">${it.min ? `${fmtHM(it.min / 60)} h · ` : ''}aus dem Plan</div>`}</div>
-      ${typeof klPlanLinkHtml === 'function' ? klPlanLinkHtml(it) : ''}${ubtn}
+      <div class="h-row-btns">${tbtn}${typeof klPlanLinkHtml === 'function' ? klPlanLinkHtml(it) : ''}${ubtn}</div>
     </div>`);
   }
   // 1b. Erledigte Garmin-Einheiten ohne Plan-Eintrag (zum Erfassen von Verpflegung und Notiz)
   for (const x of (day?.done || []).filter((z) => z.id && !z.planned && ['swim', 'bike', 'run'].includes(z.sport))) {
     rows.push(`<div class="h-row is-done"><span class="sdot s-${esc(x.sport)}" aria-hidden="true"></span>
       <div class="h-row-main"><div class="h-row-title">${esc(`${SPORT_NAME[x.sport] || 'Einheit'} · ${x.title}`)}</div><div class="h-row-sub">${x.min ? `${fmtHM(x.min / 60)} h · ` : ''}aufgezeichnet</div></div>
-      ${typeof unitBtnHtml === 'function' ? unitBtnHtml({ date: tKey, sport: x.sport, title: x.title, activityId: x.id }) : ''}</div>`);
+      ${typeof unitBtnHtml === 'function' ? unitBtnHtml({ date: tKey, sport: x.sport, title: x.title, activityId: x.id, start: x.start || null, min: x.min || null }) : ''}</div>`);
   }
   // 2. Gym (nächster Split) an den Gym-Tagen, solange das Wochenziel offen ist – oder wenn heute erledigt
   if (typeof gymPlans === 'function' && gymPlans()) {
@@ -342,13 +344,17 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
     for (const day of d.week.days || []) {
       for (const x of (day.done || []).filter((z) => day.date <= tKey && z.id && ['swim', 'bike', 'run'].includes(z.sport))) {
         add(day.date, row(x.sport, `${SPORT_NAME[x.sport]} · ${x.title}`, meta(x.min, x.km),
-          unitBtnHtml({ date: day.date, sport: x.sport, title: x.title, activityId: x.id, planUid: x.plan_uid || null })));
+          unitBtnHtml({ date: day.date, sport: x.sport, title: x.title, activityId: x.id, planUid: x.plan_uid || null, start: x.start || null, min: x.min || null })));
       }
       for (const p of (day.planned || []).filter((z) => !z.done && ['swim', 'bike', 'run'].includes(z.sport))) {
         if (day.date < tKey) add(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, 'aus dem Plan · nicht gemacht', '', 'is-missed'));
         else {
-          addUp(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, [p.time && p.time !== '00:00' ? p.time : '', p.min ? `${fmtHM(p.min / 60)} h` : '', 'geplant'].filter(Boolean).join(' · '),
-            typeof klPlanLinkHtml === 'function' ? klPlanLinkHtml({ ...p, date: day.date }) : '', 'is-planned'));
+          const time = typeof planTimeOf === 'function' ? planTimeOf(p.uid, day.date, p.time) : p.time;
+          const btns = [typeof planTimeBtnHtml === 'function' ? planTimeBtnHtml(p, day.date) : '',
+            typeof klPlanLinkHtml === 'function' ? klPlanLinkHtml({ ...p, date: day.date }) : '',
+            day.date === tKey && p.uid ? unitBtnHtml({ date: day.date, sport: p.sport, title: p.title, planUid: p.uid, start: time || null, min: p.min || null }) : ''].join('');
+          addUp(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, [p.min ? `${fmtHM(p.min / 60)} h` : '', 'geplant'].filter(Boolean).join(' · '),
+            `<div class="h-row-btns">${btns}</div>`, 'is-planned'));
         }
       }
     }

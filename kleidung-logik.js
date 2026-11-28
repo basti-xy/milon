@@ -53,6 +53,41 @@ function klIntensitaet(zones, m) {
   if ((Number(zones[2]) || 0) / tot >= r.tempoAbAnteilZ3) return 'tempo';
   return 'locker';
 }
+/* ---------- Wetter aus der stündlichen Vorhersage (einheit-wetter.json → hourly, seit v58) ----------
+   Gleiche Rechnung wie training/wetter.py → summarize (bei Änderungen beide anpassen). Zeiten ohne Zone in Ortszeit
+   ('YYYY-MM-DDTHH:MM'); gerechnet wird mit ihnen wie mit UTC, damit die Zeitzone des Geräts keine Rolle spielt. */
+const klMs = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(s || ''); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]) : NaN; };
+/** { temp, feels, wind, gust, precip_max, sun_s, dark_share } für Start (date 'YYYY-MM-DD', time 'HH:MM') und Dauer, sonst null. */
+function klWxFromHourly(hv, date, time, durMin) {
+  const h = hv?.hourly;
+  if (!h?.time?.length || !date || !/^\d{2}:\d{2}$/.test(time || '')) return null;
+  const times = h.time.map(klMs);
+  const start = klMs(`${date}T${time}`);
+  const end = start + Math.max(1, Number(durMin) || 0) * 60000;
+  const H = 3600000;
+  if (!(start >= times[0] - H && start <= times[times.length - 1] + H)) return null;
+  let iNear = 0;
+  times.forEach((t, i) => { if (Math.abs(t - start) < Math.abs(times[iNear] - start)) iNear = i; });
+  const at = (k) => { const v = h[k]?.[iNear]; return v == null ? null : Math.round(Number(v) * 10) / 10; };
+  let precip = 0, sunSum = 0, sunW = 0;
+  times.forEach((t, i) => {
+    const ov = (Math.min(end, t + H) - Math.max(start, t)) / 60000;
+    if (ov <= 0) return;
+    const p = h.precipitation?.[i]; if (p != null) precip = Math.max(precip, Number(p));
+    const s = h.sunshine_duration?.[i]; if (s != null) { sunSum += Number(s) * ov; sunW += ov; }
+  });
+  let dark = 0;
+  const sr = hv.daily?.sunrise || [], ss = hv.daily?.sunset || [];
+  for (let i = 0; i < Math.min(sr.length, ss.length); i++) {
+    const r = klMs(sr[i]), s = klMs(ss[i]);
+    const day0 = Date.UTC(new Date(r).getUTCFullYear(), new Date(r).getUTCMonth(), new Date(r).getUTCDate());
+    for (const [a, b] of [[day0, r], [s, day0 + 24 * H]]) { const ov = Math.min(end, b) - Math.max(start, a); if (ov > 0) dark += ov; }
+  }
+  const total = end - start;
+  return { temp: at('temperature_2m'), feels: at('apparent_temperature'), wind: at('wind_speed_10m'), gust: at('wind_gusts_10m'),
+    precip_max: Math.round(precip * 10) / 10, sun_s: sunW ? Math.round(sunSum / sunW) : null, dark_share: total ? Math.round((dark / total) * 100) / 100 : null };
+}
+
 const klOption = (m, factor, sport, wert) => (m.zuAbschlaege[factor]?.[sport] || []).find((o) => o.wert === wert) || null;
 
 /**
@@ -161,5 +196,5 @@ function klHinweise(c, m) {
 
 if (typeof module !== 'undefined') {
   module.exports = { KL_SPORT, klWindStufe, klNaesse, klLicht, klDauer, klIntensitaet, klKleidungsTemp, klStufe,
-    klRuleId, klUnitStufe, klErprobt, klEmpfehlung, klAehnlich, klHinweise };
+    klRuleId, klUnitStufe, klErprobt, klEmpfehlung, klAehnlich, klHinweise, klWxFromHourly };
 }
