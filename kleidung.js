@@ -54,11 +54,12 @@ function klApplies(it, old) {
  *  Wetter: 1. Modellwerte zur Garmin-Aufzeichnung (Action), 2. sonst stündliche Vorhersage zur Uhrzeit der Einheit
  *  (Aufzeichnung → Startzeit, Plan-Einheit → eigene/Standard-Uhrzeit; seit v58, damit die Temperatur auch direkt nach
  *  dem Training gefüllt ist). Dauer/Intensität aus Garmin (Pulszonen), sonst aus dem Plan.
- *  Kleidung (Wunsch des Nutzers 28.11.2026): konkrete Teile aus eigener Regel bzw. „Erprobt“ für die Stufe sind vorausgewählt
- *  (gestrichelt), allgemeine Vorschläge nur als antippbarer Hinweis – sonst landen sie als „getragen“ in „Erprobt“. */
+ *  Kleidung (Wunsch des Nutzers 28.11.2026): nie von selbst übernehmen, damit keine Einheit falsche Kleidung hat. Knopf
+ *  „Vorschlag übernehmen“ trägt konkrete Teile aus eigener Regel bzw. „Erprobt“ in die leeren Kategorien ein; je Kategorie
+ *  zusätzlich ein Hinweis zum Antippen (auch allgemeine Vorschläge). */
 function klInitialState(it, old) {
   const M = klModel().modell;
-  if (old?.clothing) return { ...structuredClone(old.clothing), _windManual: true, _src: old.clothing.wxSrc || 'nutzer', _edited: false, _sugg: {}, _opened: true };
+  if (old?.clothing) return { ...structuredClone(old.clothing), _windManual: true, _src: old.clothing.wxSrc || 'nutzer', _edited: false, _opened: true };
   const sport = KL_SPORT[it.sport];
   const w = it.activityId ? klWx()[String(it.activityId)] : null;
   const pl = klWxPlan(it.planUid);
@@ -73,16 +74,11 @@ function klInitialState(it, old) {
     wind: wx ? klWindStufe(wx.wind, wx.gust, M) : null, wet: wx ? klNaesse(wx.precip_max, M) : null,
     light: wx ? klLicht(wx.sun_s, wx.dark_share, M) : null,
     intensity: klIntensitaet(w?.zones, M) || pl?.intensity || null, duration: klDauer(sport, min, M), descents: false,
-    clothes: {}, ratings: {}, note: '', _windManual: false, _src: src, _wxTime: start, _edited: false, _sugg: {}, _opened: false,
+    clothes: {}, ratings: {}, note: '', _windManual: false, _src: src, _wxTime: start, _edited: false, _opened: false,
   };
   // ohne Daten: mittlere bzw. neutrale Stufen
   const first = (f) => M.zuAbschlaege[f][sport].find((o) => o.grad === 0)?.wert || M.zuAbschlaege[f][sport][0].wert;
   for (const f of ['wind', 'wet', 'light', 'intensity', 'duration']) if (!st[f]) st[f] = first(f);
-  for (const e of klRecommend(st)) {
-    if (e.src === 'vorschlag' || !e.text) continue;
-    st.clothes[e.cat] = String(e.text).split(' + ').map((x) => x.trim()).filter(Boolean);
-    st._sugg[e.cat] = true;
-  }
   return st;
 }
 /** Empfehlung je Kategorie für den aktuellen Zustand (Stufe aus der Kleidungs-Temperatur); [] ohne Temperatur. */
@@ -100,7 +96,7 @@ function klSegHtml(st, f, title) {
     <div class="seg kl-seg" role="radiogroup" aria-label="${esc(title)}">${M.zuAbschlaege[f][st.sport].map((o) => `<button type="button" role="radio" data-kl-seg="${f}" data-v="${esc(o.wert)}" class="${st[f] === o.wert ? 'is-on' : ''}" aria-checked="${st[f] === o.wert}">${esc(klShort(o.label))}</button>`).join('')}</div></div>`;
 }
 function klChipsHtml(st, cat) {
-  return (st.clothes[cat] || []).map((n, i) => `<span class="kl-chip ${st._sugg?.[cat] ? 'is-sugg' : ''}">${esc(n)}<button type="button" data-kl-del="${esc(cat)}" data-i="${i}" aria-label="${esc(`${n} entfernen`)}">×</button></span>`).join('');
+  return (st.clothes[cat] || []).map((n, i) => `<span class="kl-chip">${esc(n)}<button type="button" data-kl-del="${esc(cat)}" data-i="${i}" aria-label="${esc(`${n} entfernen`)}">×</button></span>`).join('');
 }
 
 /** HTML des Abschnitts (oder ''), state in st. */
@@ -123,7 +119,7 @@ function klSectionHtml(it, old, st) {
       ${klSegHtml(st, 'wind', 'Wind')}${klSegHtml(st, 'wet', 'Nässe')}${klSegHtml(st, 'light', 'Licht')}
       ${klSegHtml(st, 'intensity', 'Intensität')}${klSegHtml(st, 'duration', 'Dauer')}
       ${st.sport === 'rad' ? `<label class="kl-check"><input type="checkbox" id="kl-desc" ${st.descents ? 'checked' : ''}> Abfahrten / Pausen</label>` : ''}
-      <p class="small muted" id="kl-sugg-note" hidden>Gestrichelt = vorausgewählt (eigene Regel oder erprobt). Entferne, was du nicht getragen hast.</p>
+      <div class="kl-suggest" id="kl-suggest"></div>
       <div class="kl-cats">${cats.map((c) => `<div class="kl-cat">
         <div class="small kl-cat-name">${esc(c.name)}</div>
         <div class="kl-chips" data-kl-chips="${esc(c.key)}">${klChipsHtml(st, c.key)}</div>
@@ -162,7 +158,11 @@ function klBind(root, st) {
       const show = e && e.text && e.text !== '–' && !(st.clothes[cat] || []).length;
       el.innerHTML = show ? `<button type="button" class="kl-take" data-kl-take="${esc(cat)}" data-text="${esc(e.text)}">${esc(KL_SRC_SHORT[e.src] || 'Vorschlag')}: ${esc(e.text)} <span aria-hidden="true">+</span></button>` : '';
     });
-    $('kl-sugg-note').hidden = !Object.keys(st._sugg || {}).some((k) => st._sugg[k] && (st.clothes[k] || []).length);
+    // „Vorschlag übernehmen“: konkrete Teile (eigene Regel / erprobt) für die leeren Kategorien – nur auf Knopfdruck
+    const take = rec.filter((e) => e.src !== 'vorschlag' && e.text && !(st.clothes[e.cat] || []).length);
+    $('kl-suggest').innerHTML = take.length ? `<div class="small kl-suggest-title">Vorschlag aus deinen Regeln und erprobter Kleidung</div>
+      <ul class="small kl-suggest-list">${take.map((e) => `<li><span class="muted">${esc(e.name)}:</span> ${esc(e.text)}</li>`).join('')}</ul>
+      <button type="button" class="btn btn-sm" data-kl-take-all>Vorschlag übernehmen</button>` : '';
   };
   const setSeg = (f, v) => {
     st[f] = v;
@@ -174,7 +174,6 @@ function klBind(root, st) {
     if (!name) return;
     const list = st.clothes[cat] || (st.clothes[cat] = []);
     if (!list.some((x) => x.toLowerCase() === name.toLowerCase())) list.push(name);
-    if (st._sugg) st._sugg[cat] = false;
     inp.value = '';
     root.querySelector(`[data-kl-chips="${CSS.escape(cat)}"]`).innerHTML = klChipsHtml(st, cat);
     draw();
@@ -207,14 +206,19 @@ function klBind(root, st) {
       const cat = b.dataset.klTake;
       const list = st.clothes[cat] || (st.clothes[cat] = []);
       for (const n of String(b.dataset.text).split(' + ').map((x) => x.trim()).filter(Boolean)) if (!list.some((x) => x.toLowerCase() === n.toLowerCase())) list.push(n);
-      st._sugg[cat] = false;
       root.querySelector(`[data-kl-chips="${CSS.escape(cat)}"]`).innerHTML = klChipsHtml(st, cat);
+      draw();
+    } else if (b.hasAttribute('data-kl-take-all')) {
+      for (const e of klRecommend(st)) {
+        if (e.src === 'vorschlag' || !e.text || (st.clothes[e.cat] || []).length) continue;
+        st.clothes[e.cat] = String(e.text).split(' + ').map((x) => x.trim()).filter(Boolean);
+        root.querySelector(`[data-kl-chips="${CSS.escape(e.cat)}"]`).innerHTML = klChipsHtml(st, e.cat);
+      }
       draw();
     }
     else if (b.dataset.klDel) {
       const cat = b.dataset.klDel;
       (st.clothes[cat] || []).splice(Number(b.dataset.i), 1);
-      if (st._sugg) st._sugg[cat] = false;
       if (!st.clothes[cat]?.length) delete st.clothes[cat];
       root.querySelector(`[data-kl-chips="${CSS.escape(cat)}"]`).innerHTML = klChipsHtml(st, cat);
       draw();
