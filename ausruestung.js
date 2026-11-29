@@ -129,11 +129,14 @@ function arStats(id, units) {
   }
   return s;
 }
-/** km einer Komponente: Einheiten des Rads (bzw. der Rolle) ab Einbau bis vor dem Ausbau, je nach „Zählt für“, plus „Schon gefahren“. */
+/** km einer Komponente: Einheiten des Rads (bzw. der Rolle) ab Einbau bis vor dem Ausbau, je nach „Zählt für“, plus „Schon gefahren“.
+ *  onlyWith (seit v62, Wunsch des Nutzers 29.11.2026): Komponente der Rolle zählt nur, wenn eines dieser Räder drauf war –
+ *  z. B. zwei Kassetten auf dem Hometrainer, je eine für 11- und 12-fach. Leer = alle Fahrten. */
 function arCompKm(c, itemId, units) {
   let km = Number(c.startKm) || 0;
   for (const u of units) {
     if (!arUses(u, itemId) || u.d < c.installed || (c.removed && u.d >= c.removed)) continue;
+    if (c.onlyWith?.length && !c.onlyWith.includes(u.gear.rad)) continue;
     if ((c.counts === 'draussen' && u.o === 'i') || (c.counts === 'drinnen' && u.o !== 'i')) continue;
     km += u.km;
   }
@@ -152,6 +155,7 @@ function arWarnings(it, units) {
   }
   return out;
 }
+const arOnlyText = (c) => (c.onlyWith?.length ? ` · nur mit ${c.onlyWith.map((id) => arItem(id)?.name || id).join(', ')}` : '');
 const arDefaultTags = (id) => {
   const d = arCat()?.defaults || {};
   const tags = Object.keys(AR_DEFAULT_TAG).filter((k) => d[k] === id).map((k) => AR_DEFAULT_TAG[k]);
@@ -235,7 +239,7 @@ function arDetailHtml(it, units) {
     return `<div class="tile ar-comp ${lim && km >= AR_WARN * lim ? 'is-warn' : ''}">
       <div class="ar-row-head"><span class="ar-name">${esc(c.name)}${c.model ? ` <span class="muted">· ${esc(c.model)}</span>` : ''}</span><span class="ar-km sv">${arFmt(km)} km</span></div>
       ${lim ? `<div class="ar-prog" role="img" aria-label="${pct} % von ${arFmt(lim)} km"><i style="width:${pct}%"></i></div>` : ''}
-      <div class="small muted">${esc(AR_COUNTS_TEXT[c.counts] || '')} · seit ${esc(dateYear(c.installed))}${Number(c.startKm) ? ` · ${arFmt(c.startKm)} km vorher` : ''}${lim ? ` · Wechsel bei ${arFmt(lim)} km` : ''}</div>
+      <div class="small muted">${esc(AR_COUNTS_TEXT[c.counts] || '')}${arOnlyText(c)} · seit ${esc(dateYear(c.installed))}${Number(c.startKm) ? ` · ${arFmt(c.startKm)} km vorher` : ''}${lim ? ` · Wechsel bei ${arFmt(lim)} km` : ''}</div>
       ${c.note ? `<div class="small">${esc(c.note)}</div>` : ''}
       <div class="ar-btns"><button class="btn btn-sm" data-act="ar-comp-swap" data-id="${esc(it.id)}" data-c="${esc(c.id)}">Gewechselt</button>
         <button class="btn btn-ghost btn-sm" data-act="ar-comp-edit" data-id="${esc(it.id)}" data-c="${esc(c.id)}">Bearbeiten</button></div>
@@ -363,6 +367,9 @@ function arCompModal(itemId, compId, preset = null) {
       <label class="ar-lab"><span>Schon gefahren <span class="muted">(km)</span></span><input id="ar-c-start" type="number" inputmode="numeric" min="0" value="${v.startKm || ''}" placeholder="0"></label></div>
     <fieldset class="u-field"><legend class="k">Zählt für</legend>${arSegHtml('counts', AR_COUNTS, v.counts || auto(v.name))}
       <p class="small muted" id="ar-c-hint" style="margin:6px 0 0"></p></fieldset>
+    ${it.kind === 'rolle' ? `<fieldset class="u-field"><legend class="k">Nur mit <span class="muted">(optional)</span></legend>
+      ${arCat().items.filter((x) => x.kind === 'rad' && (!x.retired || (v.onlyWith || []).includes(x.id))).map((x) => `<label class="ar-check"><input type="checkbox" data-ar-only="${esc(x.id)}" ${(v.onlyWith || []).includes(x.id) ? 'checked' : ''}> ${esc(x.name)}${x.retired ? ' <span class="small muted">(ausgemustert)</span>' : ''}</label>`).join('')}
+      <p class="small muted" style="margin:0">Zählt nur Fahrten mit diesen Rädern auf der Rolle – z. B. eine Kassette je Schaltung. Ohne Haken: alle Fahrten.</p></fieldset>` : ''}
     <label class="ar-lab"><span>Wechsel bei <span class="muted">(optional, dein Wert, km)</span></span><input id="ar-c-limit" type="number" inputmode="numeric" min="0" step="100" value="${v.limitKm ?? ''}"></label>
     <label class="ar-lab"><span>Notiz <span class="muted">(optional)</span></span><input id="ar-c-note" type="text" maxlength="200" value="${esc(v.note || '')}" placeholder="gewachst"></label>
     <p class="small bad" id="ar-err" hidden></p>
@@ -389,6 +396,7 @@ function arCompModal(itemId, compId, preset = null) {
       const fields = { name, model: r.querySelector('#ar-c-model').value.trim(), installed: inst, startKm: arNum(r.querySelector('#ar-c-start').value) || 0,
         counts: arSegVal(r, 'counts') || 'beides', limitKm: arNum(r.querySelector('#ar-c-limit').value), note: r.querySelector('#ar-c-note').value.trim() };
       if (rem) fields.removed = rem;
+      if (it.kind === 'rolle') fields.onlyWith = [...r.querySelectorAll('[data-ar-only]:checked')].map((x) => x.dataset.arOnly);
       arUpdateItem(itemId, (x) => {
         x.components = x.components || [];
         if (c) Object.assign(x.components.find((k) => k.id === c.id), fields);
@@ -429,7 +437,7 @@ function arSwapModal(itemId, compId) {
       const next = r.querySelector('#ar-s-new').checked;
       arUpdateItem(itemId, (x) => { x.components.find((k) => k.id === c.id).removed = d; });
       close(!next);
-      if (next) arCompModal(itemId, null, { name: c.name, counts: c.counts, limitKm: c.limitKm, installed: d });
+      if (next) arCompModal(itemId, null, { name: c.name, counts: c.counts, limitKm: c.limitKm, installed: d, onlyWith: c.onlyWith || [] });
     },
   });
 }
