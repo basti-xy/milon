@@ -1,6 +1,6 @@
 // Service Worker: Network-first, damit Updates sofort ankommen – offline wird aus dem Cache geliefert.
 // Die Routinen liegen nicht hier, sondern privat bei GitHub (die App speichert sie selbst zwischen).
-const CACHE = 'milon-v60';
+const CACHE = 'milon-v61';
 const ASSETS = [
   './',
   'index.html',
@@ -17,6 +17,7 @@ const ASSETS = [
   'kleidung.js',
   'kleidung-seite.js',
   'einheit.js',
+  'ausruestung.js',
   'fonts/newsreader-latin-400-normal.woff2',
   'fonts/newsreader-latin-500-normal.woff2',
   'fonts/newsreader-latin-400-italic.woff2',

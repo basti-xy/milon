@@ -7,6 +7,7 @@
    Ablage: einheiten.json im Daten-Repository (Abgleich wie gym.json: pro Eintrag gewinnt das neueste updatedAt).
    Eintrag-ID: a-<Garmin-ID> (Aufzeichnung) oder p-<Datum>-<Plan-uid> (geplante Einheit, noch ohne Aufzeichnung).
    Die Auswertung (build_db.py) ordnet Plan-Einträge danach der Garmin-Aufzeichnung zu.
+   Seit v61 auch gear { rad, rolle, schuh } = geänderte Ausrüstung (ausruestung.js), Abschnitt über der Kleidung.
    Carb-Mix (Wunsch des Nutzers 18.11.2026, ersetzt die Flaschen-Knöpfe): Scoop-Größe, Kohlenhydrate und Natrium je Gramm Pulver
    stehen nur im privaten Daten-Repository (verpflegung.json → mix, mit Quelle), nicht im Code. Milon lädt die Datei beim Abgleich.
    ========================================================================= */
@@ -132,6 +133,8 @@ async function syncUnitLog() {
   try { await syncPlanZeiten(); } catch { sync.again = true; }
   if (typeof loadKleidung === 'function') await loadKleidung();   // kleidung.js: Modell + Wetter je Einheit
   if (typeof syncKleidungRegeln === 'function') { try { await syncKleidungRegeln(); } catch { sync.again = true; } }   // kleidung-seite.js
+  let arChanged = false;
+  if (typeof syncAusruestung === 'function') { try { arChanged = await syncAusruestung(); } catch { sync.again = true; } }   // ausruestung.js
   const before = unitKey(unitSnapshot());
   const res = await GHSync.syncFile(UNIT_LOG_PATH, {
     local: unitSnapshot(), merge: mergeUnits, equals: (x, y) => unitKey(x) === unitKey(y),
@@ -141,7 +144,7 @@ async function syncUnitLog() {
   store.set(UNIT_KEYS.entries, merged.entries);
   store.set(UNIT_KEYS.deleted, merged.deleted);
   if (unitKey(merged) !== unitKey(res.data)) sync.again = true;
-  return unitKey(merged) !== before;
+  return unitKey(merged) !== before || arChanged;
 }
 
 /* ---------- Zuordnung Einheit ↔ Eintrag ---------- */
@@ -245,6 +248,7 @@ function openUnitSheet(it) {
         <div class="u-rpe-marks" aria-hidden="true">${Object.entries(RPE_MARKS).map(([n, w]) => `<span style="grid-column:${n}" class="m${n}">${w}</span>`).join('')}</div>
         <p class="u-rpe-desc ${st.rpe ? '' : 'muted'}" aria-live="polite">${esc(rpeText(st.rpe))}</p>
       </fieldset>
+      ${typeof arSectionHtml === 'function' ? arSectionHtml(it, old) : ''}
       ${klSt ? klSectionHtml(it, old, klSt) : ''}
       <div class="modal-actions ${old ? 'u-three' : ''}">
         ${old ? '<button type="button" class="btn btn-ghost" data-u-delete>Löschen</button>' : ''}
@@ -332,6 +336,7 @@ function openUnitSheet(it) {
       activityId: it.activityId ? String(it.activityId) : (old?.activityId || null), planUid: it.planUid || old?.planUid || null,
       carbs_g: st.carbs, carbs_parts: st.parts, sodium_mg: st.sodium, fluid_ml: st.fluid,
       clothing: kl ? kl.value() : (old?.clothing ?? null), gut: st.gut, note: st.note.trim(), rpe: st.rpe,
+      gear: typeof arSectionValue === 'function' ? arSectionValue(root, old) : (old?.gear ?? null),   // ausruestung.js: nur Abweichungen
       createdAt: old?.createdAt || now, updatedAt: now,
     };
     if (!entry.id) { toast('Diese Einheit lässt sich noch nicht zuordnen.'); return; }

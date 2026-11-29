@@ -737,6 +737,7 @@ function renderTraining() {
     </div>
     ${typeof statsTileHtml === 'function' ? statsTileHtml() : ''}
     ${typeof klTileHtml === 'function' ? klTileHtml() : ''}
+    ${typeof arTileHtml === 'function' ? arTileHtml() : ''}
     <div class="tr-cols">
       <div>
         <h2 class="section-title">Gym</h2>

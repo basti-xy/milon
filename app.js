@@ -1106,7 +1106,7 @@ function rerenderCurrent() {
   if (run || modalOpen() || !DATA) return;
   const { name: n, arg } = currentRoute();
   // Unterseiten mit Eingaben (Gym erfassen) nicht neu zeichnen, sonst gingen Eingaben verloren
-  if ((isMainTab(n) && !arg) || n === 'settings' || n === 'auswertung' || n === 'koerper' || n === 'belastung' || n === 'statistik' || n === 'woche') route({ keepScroll: true });
+  if ((isMainTab(n) && !arg) || n === 'settings' || n === 'auswertung' || n === 'koerper' || n === 'belastung' || n === 'statistik' || n === 'woche' || n === 'ausruestung') route({ keepScroll: true });
 }
 
 function route({ keepScroll = false } = {}) {
@@ -1171,6 +1171,9 @@ function route({ keepScroll = false } = {}) {
       return;
     case 'kleidung':
       renderKleidung(r.arg, r.arg2); // kleidung-seite.js
+      return;
+    case 'ausruestung':
+      renderAusruestung(r.arg); // ausruestung.js
       return;
     case 'werte':
       renderWerte();
@@ -2001,6 +2004,7 @@ app.addEventListener('click', async (e) => {
   if (act.startsWith('push-')) { handlePushAction(act); return; } // push.js
   if (act.startsWith('st-')) { handleStatsAction(act, el); return; } // statistik.js
   if (act.startsWith('u-')) { handleUnitAction(act, el); return; } // einheit.js
+  if (act.startsWith('ar-')) { handleArAction(act, el); return; } // ausruestung.js
   if (act === 'set-gymday') {
     const day = Number(el.dataset.day);
     const cur = new Set(Array.isArray(cfg.gymDays) ? cfg.gymDays : APP_DEFAULTS.gymDays);
