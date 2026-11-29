@@ -1135,6 +1135,7 @@ a.h-week:active { background: var(--fill); }
 .ar-old { margin: 0 2px 14px; }
 .ar-old summary { cursor: pointer; color: var(--text-2); padding: 6px 0; }
 .ar-old-row, .ar-unit { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--hair); }
+button.ar-old-row { width: 100%; background: transparent; border-left: 0; border-right: 0; border-bottom: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; min-height: 44px; }
 .ar-old-row:first-of-type, .ar-unit:first-child { border-top: 0; }
 .ar-years { display: grid; gap: 6px; }
 .ar-year { display: grid; grid-template-columns: 44px 1fr 64px; align-items: center; gap: 10px; }

@@ -34,7 +34,7 @@ const arUnitsRaw = () => store.get(AR_KEYS.units, null)?.units || [];
 const arItem = (id) => arCat()?.items.find((x) => x.id === id) || null;
 const arFmt = (x) => Math.round(x || 0).toLocaleString('de-DE');
 const arToday = () => dayKey(new Date());
-const arDate = (k) => (k ? (k.slice(0, 4) === arToday().slice(0, 4) ? `${k.slice(8, 10)}.${k.slice(5, 7)}.` : dateYear(k)) : '–');
+const arDate = (k) => (k ? dateYear(k) : '–');   // immer mit Jahr (Wunsch des Nutzers 29.11.2026: bei älterer Ausrüstung wichtig)
 const arUid = (p) => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
 /* ---------- Abgleich ---------- */
@@ -263,7 +263,7 @@ function arDetailHtml(it, units) {
       ${active.map(compRow).join('') || '<p class="small muted ar-hint">Noch keine Komponenten.</p>'}
       <button class="btn ar-wide" data-act="ar-comp-new" data-id="${esc(it.id)}">+ Komponente hinzufügen</button>
       ${old.length ? `<details class="ar-old"><summary class="small">Frühere Komponenten (${old.length})</summary>${old.map((c) =>
-        `<div class="ar-old-row small"><span>${esc(c.name)}${c.model ? ` · ${esc(c.model)}` : ''}<br><span class="muted">${esc(dateYear(c.installed))} – ${esc(dateYear(c.removed))}</span></span><span class="m">${arFmt(arCompKm(c, it.id, units))} km</span></div>`).join('')}</details>` : ''}` : ''}
+        `<button class="ar-old-row small" data-act="ar-comp-edit" data-id="${esc(it.id)}" data-c="${esc(c.id)}" aria-label="${esc(`${c.name} bearbeiten oder löschen`)}"><span>${esc(c.name)}${c.model ? ` · ${esc(c.model)}` : ''}<br><span class="muted">${esc(dateYear(c.installed))} – ${esc(dateYear(c.removed))}</span></span><span class="m">${arFmt(arCompKm(c, it.id, units))} km ›</span></button>`).join('')}</details>` : ''}` : ''}
     ${years.length ? `<h2 class="section-title">Kilometer pro Jahr</h2><section class="card ar-years">${years.map(([y, v]) =>
       `<div class="ar-year"><span class="m">${y}</span><span class="ar-ybar"><i style="width:${Math.round((v / maxY) * 100)}%"></i></span><span class="m">${arFmt(v)}</span></div>`).join('')}</section>` : ''}
     <h2 class="section-title">Notizen</h2>
@@ -358,6 +358,7 @@ function arCompModal(itemId, compId, preset = null) {
     <label class="ar-lab"><span>Art</span><input id="ar-c-name" type="text" maxlength="40" list="ar-c-names" value="${esc(v.name || '')}" placeholder="Kette, Mantel hinten, Lenkerband …" autocomplete="off"></label>
     <datalist id="ar-c-names">${[...used].sort((a, b) => a.localeCompare(b, 'de')).map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
     <label class="ar-lab"><span>Bezeichnung <span class="muted">(optional)</span></span><input id="ar-c-model" type="text" maxlength="60" value="${esc(v.model || '')}" placeholder="Modell, z. B. 12-fach"></label>
+    ${c?.removed ? `<label class="ar-lab"><span>Ausgebaut am</span><input id="ar-c-rem" type="date" value="${esc(c.removed)}"></label>` : ''}
     <div class="ar-two"><label class="ar-lab"><span>Eingebaut am</span><input id="ar-c-inst" type="date" value="${esc(v.installed || arToday())}"></label>
       <label class="ar-lab"><span>Schon gefahren <span class="muted">(km)</span></span><input id="ar-c-start" type="number" inputmode="numeric" min="0" value="${v.startKm || ''}" placeholder="0"></label></div>
     <fieldset class="u-field"><legend class="k">Zählt für</legend>${arSegHtml('counts', AR_COUNTS, v.counts || auto(v.name))}
@@ -371,7 +372,7 @@ function arCompModal(itemId, compId, preset = null) {
       if (arSegClick(b)) { touched = true; hint(); return; }
       if (b?.dataset.ar === 'delete') {
         close();
-        if (await confirmModal({ title: 'Komponente löschen?', text: `${c.name} wird ganz entfernt (auch nicht unter „Frühere Komponenten“). Für einen Wechsel „Gewechselt“ nehmen.`, ok: 'Löschen', danger: true })) {
+        if (await confirmModal({ title: 'Komponente löschen?', text: `${c.name} wird ganz entfernt (auch nicht unter „Frühere Komponenten“). ${c.removed ? 'Die Kilometer der Einheiten bleiben am Rad.' : 'Für einen Wechsel „Gewechselt“ nehmen.'}`, ok: 'Löschen', danger: true })) {
           arUpdateItem(itemId, (x) => { x.components = (x.components || []).filter((k) => k.id !== c.id); });
           route({ keepScroll: true });
         } else arCompModal(itemId, compId);
@@ -382,9 +383,12 @@ function arCompModal(itemId, compId, preset = null) {
       const inst = r.querySelector('#ar-c-inst').value;
       if (!name) { arErr(r, '#ar-err', 'Art eingeben, z. B. Kette.'); r.querySelector('#ar-c-name').focus(); return; }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(inst)) { arErr(r, '#ar-err', 'Einbaudatum wählen.'); return; }
-      if (c?.removed && inst > c.removed) { arErr(r, '#ar-err', 'Einbau liegt nach dem Ausbau.'); return; }
+      const rem = c?.removed ? r.querySelector('#ar-c-rem').value : null;
+      if (c?.removed && !/^\d{4}-\d{2}-\d{2}$/.test(rem)) { arErr(r, '#ar-err', 'Ausbaudatum wählen.'); return; }
+      if (rem && inst > rem) { arErr(r, '#ar-err', 'Einbau liegt nach dem Ausbau.'); return; }
       const fields = { name, model: r.querySelector('#ar-c-model').value.trim(), installed: inst, startKm: arNum(r.querySelector('#ar-c-start').value) || 0,
         counts: arSegVal(r, 'counts') || 'beides', limitKm: arNum(r.querySelector('#ar-c-limit').value), note: r.querySelector('#ar-c-note').value.trim() };
+      if (rem) fields.removed = rem;
       arUpdateItem(itemId, (x) => {
         x.components = x.components || [];
         if (c) Object.assign(x.components.find((k) => k.id === c.id), fields);
