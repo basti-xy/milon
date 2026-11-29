@@ -199,7 +199,7 @@ function handleUnitAction(act, el) {
 
 /* ---------- Fenster ---------- */
 function openUnitSheet(it) {
-  let old = unitEntryFor(it);
+  const old = unitEntryFor(it);
   const st = {
     carbs: old?.carbs_g ?? null, parts: Array.isArray(old?.carbs_parts) ? old.carbs_parts.slice() : [], manual: false,
     fluid: old?.fluid_ml ?? null, gut: old?.gut || null, note: old?.note || '', rpe: old?.rpe ?? null, sodium: old?.sodium_mg ?? null,
@@ -255,23 +255,7 @@ function openUnitSheet(it) {
   </div>`;
   const root = modalRoot.querySelector('.u-backdrop');
   const form = root.querySelector('form');
-  /** „Kleidung speichern“ im Abschnitt Kleidung: nur die Kleidung sofort zur Einheit speichern (übrige Felder erst mit „Speichern“). */
-  const saveClothing = (v) => {
-    const now = new Date().toISOString();
-    const cur = old ? getUnitEntries().find((x) => x.id === old.id) || old : null;
-    const entry = cur ? { ...cur, clothing: v, updatedAt: now } : {
-      id: unitIds(it)[0], date: it.date, sport: it.sport, title: it.title || '',
-      activityId: it.activityId ? String(it.activityId) : null, planUid: it.planUid || null,
-      carbs_g: null, carbs_parts: [], sodium_mg: null, fluid_ml: null, clothing: v, gut: null, note: '', rpe: null, createdAt: now, updatedAt: now };
-    if (!entry.id) { toast('Diese Einheit lässt sich noch nicht zuordnen.'); return; }
-    if (!cur && getUnitDeleted().includes(entry.id)) entry.id = `${entry.id}-${Date.now().toString(36)}`;
-    if (it.activityId && !entry.activityId) entry.activityId = String(it.activityId);
-    store.set(UNIT_KEYS.entries, [...getUnitEntries().filter((x) => x.id !== entry.id), entry]);
-    old = entry;
-    scheduleSync(400);
-    toast('Kleidung gespeichert.');
-  };
-  const kl = klSt ? klBind(root, klSt, { onSave: saveClothing }) : null;
+  const kl = klSt ? klBind(root, klSt) : null;
   const $ = (id) => root.querySelector(`#${id}`);
   const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
   const close = () => { modalRoot.innerHTML = ''; document.removeEventListener('keydown', onKey, true); };
