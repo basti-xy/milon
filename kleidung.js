@@ -31,11 +31,16 @@ async function loadKleidung() {
   }
 }
 
-/** Alle bisher verwendeten Kleidungsnamen (sportartübergreifend), für die Autovervollständigung. */
-function klAllNames() {
+/** Bisher verwendete Kleidungsnamen für die Autovervollständigung einer Kategorie (Wunsch des Nutzers 29.11.2026):
+ *  nur aus derselben Kategorie und derselben Sportart – außer Kategorien in modell.gemeinsameKategorien (z. B. Baselayer,
+ *  Sonstiges), die zwischen Rad und Laufen geteilt werden. */
+function klNames(sport, cat) {
+  const shared = (klModel()?.modell?.gemeinsameKategorien || []).includes(cat);
   const seen = new Map();
-  for (const e of getUnitEntries()) for (const list of Object.values(e.clothing?.clothes || {})) {
-    for (const n of list || []) { const k = String(n).trim().toLowerCase(); if (k && !seen.has(k)) seen.set(k, String(n).trim()); }
+  for (const e of getUnitEntries()) {
+    const c = e.clothing;
+    if (!c || (!shared && c.sport !== sport)) continue;
+    for (const n of c.clothes?.[cat] || []) { const k = String(n).trim().toLowerCase(); if (k && !seen.has(k)) seen.set(k, String(n).trim()); }
   }
   return [...seen.values()].sort((a, b) => a.localeCompare(b, 'de'));
 }
@@ -60,7 +65,7 @@ function klApplies(it, old) {
  *  Allgemeine Vorschläge nur als Hinweis zum Antippen (sonst landen sie als „getragen“ in „Erprobt“). */
 function klInitialState(it, old) {
   const M = klModel().modell;
-  if (old?.clothing) return { ...structuredClone(old.clothing), _windManual: true, _src: old.clothing.wxSrc || 'nutzer', _edited: false, _confirmed: true, _saved: old.clothing };
+  if (old?.clothing) return { ...structuredClone(old.clothing), _windManual: true, _src: old.clothing.wxSrc || 'nutzer', _edited: false, _confirmed: true, _saved: old.clothing, _sugg: {} };
   const sport = KL_SPORT[it.sport];
   const w = it.activityId ? klWx()[String(it.activityId)] : null;
   const pl = klWxPlan(it.planUid);
@@ -75,7 +80,7 @@ function klInitialState(it, old) {
     wind: wx ? klWindStufe(wx.wind, wx.gust, M) : null, wet: wx ? klNaesse(wx.precip_max, M) : null,
     light: wx ? klLicht(wx.sun_s, wx.dark_share, M) : null,
     intensity: klIntensitaet(w?.zones, M) || pl?.intensity || null, duration: klDauer(sport, min, M), descents: false,
-    clothes: {}, ratings: {}, note: '', _windManual: false, _src: src, _wxTime: start, _edited: false, _confirmed: false,
+    clothes: {}, ratings: {}, note: '', _windManual: false, _src: src, _wxTime: start, _edited: false, _confirmed: false, _sugg: {},
   };
   // ohne Daten: mittlere bzw. neutrale Stufen
   const first = (f) => M.zuAbschlaege[f][sport].find((o) => o.grad === 0)?.wert || M.zuAbschlaege[f][sport][0].wert;
@@ -83,6 +88,7 @@ function klInitialState(it, old) {
   for (const e of klRecommend(st)) {   // nur konkrete Teile vorausfüllen
     if (e.src === 'vorschlag' || !e.text) continue;
     st.clothes[e.cat] = String(e.text).split(' + ').map((x) => x.trim()).filter(Boolean);
+    st._sugg[e.cat] = st.clothes[e.cat].map((x) => x.toLowerCase());   // noch nicht eingetragen → grau
   }
   return st;
 }
@@ -101,7 +107,7 @@ function klSegHtml(st, f, title) {
     <div class="seg kl-seg" role="radiogroup" aria-label="${esc(title)}">${M.zuAbschlaege[f][st.sport].map((o) => `<button type="button" role="radio" data-kl-seg="${f}" data-v="${esc(o.wert)}" class="${st[f] === o.wert ? 'is-on' : ''}" aria-checked="${st[f] === o.wert}">${esc(klShort(o.label))}</button>`).join('')}</div></div>`;
 }
 function klChipsHtml(st, cat) {
-  return (st.clothes[cat] || []).map((n, i) => `<span class="kl-chip">${esc(n)}<button type="button" data-kl-del="${esc(cat)}" data-i="${i}" aria-label="${esc(`${n} entfernen`)}">×</button></span>`).join('');
+  return (st.clothes[cat] || []).map((n, i) => `<span class="kl-chip ${st._sugg?.[cat]?.includes(String(n).toLowerCase()) ? 'is-sugg' : ''}">${esc(n)}<button type="button" data-kl-del="${esc(cat)}" data-i="${i}" aria-label="${esc(`${n} entfernen`)}">×</button></span>`).join('');
 }
 
 /** HTML des Abschnitts (oder ''), state in st. */
@@ -128,9 +134,9 @@ function klSectionHtml(it, old, st) {
         <div class="small kl-cat-name">${esc(c.name)}</div>
         <div class="kl-chips" data-kl-chips="${esc(c.key)}">${klChipsHtml(st, c.key)}</div>
         <div class="kl-hint" data-kl-hint="${esc(c.key)}"></div>
-        <div class="kl-add"><input type="text" list="kl-names" data-kl-add="${esc(c.key)}" placeholder="Teil (Marke)" maxlength="80" autocomplete="off"><button type="button" class="btn btn-ghost btn-sm" data-kl-plus="${esc(c.key)}" aria-label="${esc(`${c.name}: hinzufügen`)}">+</button></div>
+        <div class="kl-add"><input type="text" list="kl-names-${esc(c.key)}" data-kl-add="${esc(c.key)}" placeholder="Teil (Marke)" maxlength="80" autocomplete="off"><button type="button" class="btn btn-ghost btn-sm" data-kl-plus="${esc(c.key)}" aria-label="${esc(`${c.name}: hinzufügen`)}">+</button></div>
       </div>`).join('')}</div>
-      <datalist id="kl-names">${klAllNames().map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+      ${cats.map((c) => `<datalist id="kl-names-${esc(c.key)}">${klNames(st.sport, c.key).map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist>`).join('')}
       <div class="kl-rate"><div class="small kl-rate-title">Wie hat es gepasst?</div>${areas.map((a) => `<div class="kl-rate-row"><span class="small">${esc(a.name)}</span>
         <div class="kl-rate-btns" role="radiogroup" aria-label="${esc(a.name)}">${M.bewertungen.map((b) => `<button type="button" role="radio" data-kl-rate="${esc(a.key)}" data-v="${esc(b)}" class="${st.ratings[a.key] === b ? 'is-on' : ''}" aria-checked="${st.ratings[a.key] === b}" title="${esc(b)}">${esc(KL_RATE_SHORT[b] || b)}</button>`).join('')}</div></div>`).join('')}</div>
       <textarea id="kl-note" rows="2" maxlength="1000" placeholder="Notiz zur Kleidung, z. B. was gefehlt hat">${esc(st.note || '')}</textarea>
@@ -215,6 +221,8 @@ function klBind(root, st, opts = {}) {
       const v = current();
       if (!v) { toast('Keine Kleidung eingetragen.'); return; }
       st._confirmed = true; st._dirty = false; st._saved = v;
+      st._sugg = {};   // alles eingetragen → schwarz
+      root.querySelectorAll('[data-kl-chips]').forEach((el) => { el.innerHTML = klChipsHtml(st, el.dataset.klChips); });
       opts.onSave?.(v);
       draw();
       return;
