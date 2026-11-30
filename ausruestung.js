@@ -199,11 +199,15 @@ function renderAusruestung(arg) {
 function arRowHtml(it, units) {
   const s = arStats(it.id, units);
   const warn = it.retired ? [] : arWarnings(it, units);
+  const lim = Number(it.limitKm) > 0 ? Number(it.limitKm) : null;   // Balken zur eigenen Wechselgrenze auch in der Liste (Wunsch des Nutzers 30.11.2026)
+  const limHtml = lim && !it.retired ? `<div class="ar-prog ${s.km >= AR_WARN * lim ? 'is-warn' : ''}" role="img" aria-label="${arFmt(s.km)} von ${arFmt(lim)} km"><i style="width:${Math.min(100, Math.round((s.km / lim) * 100))}%"></i></div>
+    ${s.km >= AR_WARN * lim ? '' : `<div class="small muted">${arFmt(s.km)} von ${arFmt(lim)} km (Wechselgrenze)</div>`}` : '';
   return `<a class="tile ar-row" href="#/ausruestung/${encodeURIComponent(it.id)}">
     <div class="ar-row-head"><span class="ar-name">${esc(it.name)}</span><span class="ar-km sv">${arFmt(s.km)} km</span></div>
     ${it.retired ? '' : arDefaultTags(it.id)}
     ${arSplitHtml(s, it.kind)}
     <div class="small muted">${esc(arSubText(it, s))}</div>
+    ${limHtml}
     ${warn.map((w) => `<div class="small bad">${esc(w)}</div>`).join('')}
   </a>`;
 }
@@ -258,7 +262,7 @@ function arDetailHtml(it, units) {
       ${arSplitHtml(s, it.kind)}
       <div class="small muted">${s.kmIn > 0 ? `draußen ${arFmt(s.kmOut)} km · ${it.kind === 'schuh' ? 'Laufband' : 'drinnen'} ${arFmt(s.kmIn)} km · ` : ''}${s.first ? `seit ${esc(dateYear(s.first))}` : 'noch keine Einheit'}${it.brand || it.model ? ` · ${esc([it.brand, it.model].filter(Boolean).join(' '))}` : ''}</div>
       ${it.purchased || it.size ? `<div class="small ar-facts">${[it.purchased ? `Gekauft ${esc(dateYear(it.purchased))}` : '', it.size ? `Größe ${esc(it.size)}` : ''].filter(Boolean).join(' · ')}</div>` : ''}
-      ${lim ? `<div class="ar-prog" style="margin-top:8px"><i style="width:${Math.min(100, Math.round((s.km / lim) * 100))}%"></i></div><div class="small ${s.km >= AR_WARN * lim ? 'bad' : 'muted'}">${arFmt(s.km)} von ${arFmt(lim)} km (deine Wechselgrenze)</div>` : ''}
+      ${lim ? `<div class="ar-prog ${s.km >= AR_WARN * lim ? 'is-warn' : ''}" style="margin-top:8px"><i style="width:${Math.min(100, Math.round((s.km / lim) * 100))}%"></i></div><div class="small ${s.km >= AR_WARN * lim ? 'bad' : 'muted'}">${arFmt(s.km)} von ${arFmt(lim)} km (deine Wechselgrenze)</div>` : ''}
       ${it.retired ? `<p class="small muted" style="margin:6px 0 0">Ausgemustert${it.retiredAt ? ` am ${esc(dateYear(it.retiredAt))}` : ''}.</p>` : ''}
     </section>
     ${defs.length ? `<h2 class="section-title">Standard für</h2><div class="ar-defs">${defs.map(([k, l]) =>

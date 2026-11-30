@@ -1121,7 +1121,7 @@ a.h-week:active { background: var(--fill); }
 .ar-split.is-run { background: color-mix(in srgb, var(--sport-run) 30%, var(--band)); }
 .ar-split.is-run i { background: var(--sport-run); }
 .ar-prog i, .ar-ybar i { display: block; height: 100%; background: var(--ink); }
-.ar-comp.is-warn .ar-prog i { background: var(--bad); }
+.ar-comp.is-warn .ar-prog i, .ar-prog.is-warn i { background: var(--bad); }
 .ar-retired { margin: 18px 0 8px; }
 .ar-retired summary { cursor: pointer; margin-bottom: 8px; }
 .ar-wide { width: 100%; margin: 4px 0 12px; }
