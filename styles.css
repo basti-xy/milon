@@ -1126,6 +1126,7 @@ a.h-week:active { background: var(--fill); }
 .ar-retired summary { cursor: pointer; margin-bottom: 8px; }
 .ar-wide { width: 100%; margin: 4px 0 12px; }
 .ar-foot, .ar-hint { margin: 4px 2px 12px; }
+.ar-facts { margin-top: 4px; }
 .ar-stats .ar-nums { display: flex; gap: 22px; }
 .ar-nums b { display: block; font-weight: 500; font-size: 1.9rem; line-height: 1.1; }
 .ar-defs { display: flex; flex-wrap: wrap; gap: 8px; }
