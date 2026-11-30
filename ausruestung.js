@@ -317,7 +317,7 @@ function arItemModal(id) {
     <div class="ar-two"><label class="ar-lab"><span>Marke <span class="muted">(optional)</span></span><input id="ar-brand" type="text" maxlength="40" value="${esc(it?.brand || '')}"></label>
       <label class="ar-lab"><span>Modell <span class="muted">(optional)</span></span><input id="ar-model" type="text" maxlength="60" value="${esc(it?.model || '')}"></label></div>
     <div class="ar-two"><label class="ar-lab"><span>Gekauft am <span class="muted">(optional)</span></span><input id="ar-bought" type="date" value="${esc(it?.purchased || '')}"></label>
-      <label class="ar-lab"><span>Größe <span class="muted">(optional)</span></span><input id="ar-size" type="text" maxlength="40" value="${esc(it?.size || '')}" placeholder="z. B. 44 2/3 oder M"></label></div>
+      <label class="ar-lab"><span>Größe <span class="muted">(optional)</span></span><input id="ar-size" type="text" maxlength="40" value="${esc(it?.size || '')}" placeholder="z. B. 42 oder M"></label></div>
     <label class="ar-lab" id="ar-limit-wrap" ${kind === 'schuh' ? '' : 'hidden'}><span>Wechsel bei <span class="muted">(optional, dein Wert, km)</span></span><input id="ar-limit" type="number" inputmode="numeric" min="0" step="50" value="${it?.limitKm ?? ''}"></label>
     ${it ? `<label class="ar-check"><input type="checkbox" id="ar-retired" ${it.retired ? 'checked' : ''}> Ausgemustert <span class="small muted">(bleibt mit allen Kilometern erhalten)</span></label>` : ''}
     <p class="small bad" id="ar-err" hidden></p>
