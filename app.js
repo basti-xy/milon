@@ -1518,9 +1518,10 @@ function trainingHtml() {
     ${rec ? `<div class="tw-rec small">${rec}</div>` : ''}
     ${Array.isArray(w.units) && w.units.length && typeof unitBtnHtml === 'function' ? `<details class="tw-units" ${trainingUnitsOpen ? 'open' : ''}>
       <summary class="small">Einheiten der Woche · Verpflegung und Notiz erfassen</summary>
-      <ul class="u-list">${w.units.map((u) => `<li><span class="tw-dot s-${esc(u.sport)}" aria-hidden="true"></span>
-        <div class="u-li-main"><div>${esc(u.title)}</div><div class="small muted">${esc(fmtDate(u.date))} · ${fmtHours(u.min / 60)} h${u.km ? ` · ${fmtNum(u.km, u.sport === 'bike' ? 0 : 1)} km` : ''}</div></div>
-        ${unitBtnHtml({ date: u.date, sport: u.sport, title: u.title, activityId: u.id })}</li>`).join('')}</ul>
+      <ul class="u-list">${w.units.map((u) => { const it = { date: u.date, sport: u.sport, title: u.title, activityId: u.id, art: u.art || null, ist: u.ist || null };
+        return `<li><span class="tw-dot s-${esc(u.sport)}" aria-hidden="true"></span>
+        <div class="u-li-main"><div>${esc(unitName(it))}</div><div class="small muted">${esc(fmtDate(u.date))}${u.ist ? '' : ` · ${fmtHours(u.min / 60)} h${u.km ? ` · ${fmtNum(u.km, u.sport === 'bike' ? 0 : 1)} km` : ''}`}</div>${unitIstHtml(u.ist)}</div>
+        ${unitBtnHtml(it)}</li>`; }).join('')}</ul>
     </details>` : ''}
     ${idx === 0 ? nextWeekHtml(d.next) : ''}
   </section>`;
