@@ -176,7 +176,10 @@ function unitEntryFor(it) {
 const unitName = (it) => (unitEntryFor(it)?.name || '').trim() || it.title || '';
 /** Zeile „Was passiert ist“ unter dem Namen (nur Messwerte, kommt wöchentlich aus einheit_ist.py). */
 const unitIstHtml = (ist) => (ist ? `<div class="h-row-ist">${esc(ist)}</div>` : '');
-const unitHasData = (e) => !!e && (!!e.clothing || e.carbs_g != null || e.sodium_mg != null || e.fluid_ml != null || e.gut || (e.note || '').trim() || e.rpe != null);
+const unitHasData = (e) => !!e && (!!e.clothing || e.carbs_g != null || e.sodium_mg != null || e.fluid_ml != null || e.gut || (e.note || '').trim() || e.rpe != null || e.mess_rpe != null);
+// Mess-Intervall beim Schwimmen (v65, Wunsch des Nutzers 01.12.2026): ein im Schwimmplan markiertes Intervall ohne Pullbuoy und
+// Flossen, gezielt schnell – Länge und Gefühl genau dieses Intervalls. Daraus schätzt app-daten die Schwimm-Schwelle (CSS) ohne Test.
+const MESS_LENGTHS = [200, 300, 400];
 /** Knopf für eine Einheit (Zeilen in Heute und Auswertung). */
 function unitBtnHtml(it) {
   const e = unitEntryFor(it);
@@ -217,7 +220,7 @@ function openUnitSheet(it) {
   const st = {
     carbs: old?.carbs_g ?? null, parts: Array.isArray(old?.carbs_parts) ? old.carbs_parts.slice() : [], manual: false,
     fluid: old?.fluid_ml ?? null, gut: old?.gut || null, note: old?.note || '', rpe: old?.rpe ?? null, sodium: old?.sodium_mg ?? null,
-    art: old?.art || it.art || null,
+    art: old?.art || it.art || null, messM: old?.mess_m ?? null, messRpe: old?.mess_rpe ?? null,
   };
   const nameStart = old?.name || it.title || '';   // Vorbelegung – gespeichert wird nur eine Änderung
   const sportName = (typeof SPORT_NAME !== 'undefined' && SPORT_NAME[it.sport]) || 'Einheit';
@@ -268,6 +271,13 @@ function openUnitSheet(it) {
         <div class="u-rpe-marks" aria-hidden="true">${Object.entries(RPE_MARKS).map(([n, w]) => `<span style="grid-column:${n}" class="m${n}">${w}</span>`).join('')}</div>
         <p class="u-rpe-desc ${st.rpe ? '' : 'muted'}" aria-live="polite">${esc(rpeText(st.rpe))}</p>
       </fieldset>
+      ${it.sport === 'swim' ? `<fieldset class="u-field"><legend class="k">Mess-Intervall <span class="muted">(nur wenn im Plan markiert)</span></legend>
+        <p class="u-rpe-hint muted">Ohne Pullbuoy und Flossen, gezielt schnell. Nur dieses eine Intervall bewerten, nicht die ganze Einheit.</p>
+        <div class="u-chips" role="radiogroup" aria-label="Länge">${MESS_LENGTHS.map((m) => `<button type="button" role="radio" class="u-chip ${st.messM === m ? 'is-on' : ''}" data-u-mess-m="${m}" aria-checked="${st.messM === m}">${m} m</button>`).join('')}</div>
+        <div class="u-rpe u-mess-rpe" role="radiogroup" aria-label="Gefühl">${Array.from({ length: 10 }, (_, i) => i + 1).map((n) => `<button type="button" role="radio" data-u-mess-rpe="${n}" class="${st.messRpe === n ? 'is-on' : ''}" aria-checked="${st.messRpe === n}" aria-label="${n} – ${RPE_SCALE[n][0]}">${n}</button>`).join('')}</div>
+        <div class="u-rpe-marks" aria-hidden="true">${Object.entries(RPE_MARKS).map(([n, w]) => `<span style="grid-column:${n}" class="m${n}">${w}</span>`).join('')}</div>
+        <p class="u-rpe-desc u-mess-desc ${st.messRpe ? '' : 'muted'}" aria-live="polite">${esc(rpeText(st.messRpe))}</p>
+      </fieldset>` : ''}
       ${typeof arSectionHtml === 'function' ? arSectionHtml(it, old) : ''}
       ${klSt ? klSectionHtml(it, old, klSt) : ''}
       <div class="modal-actions ${old ? 'u-three' : ''}">
@@ -343,6 +353,21 @@ function openUnitSheet(it) {
       d.classList.toggle('muted', !st.rpe);
       return;
     }
+    if (t.dataset.uMessM) {
+      const m = Number(t.dataset.uMessM);
+      st.messM = st.messM === m ? null : m;
+      root.querySelectorAll('[data-u-mess-m]').forEach((b) => { const on = Number(b.dataset.uMessM) === st.messM; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', String(on)); });
+      return;
+    }
+    if (t.dataset.uMessRpe) {
+      const n = Number(t.dataset.uMessRpe);
+      st.messRpe = st.messRpe === n ? null : n;
+      root.querySelectorAll('[data-u-mess-rpe]').forEach((b) => { const on = Number(b.dataset.uMessRpe) === st.messRpe; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', String(on)); });
+      const d = root.querySelector('.u-mess-desc');
+      d.textContent = rpeText(st.messRpe);
+      d.classList.toggle('muted', !st.messRpe);
+      return;
+    }
     if (t.hasAttribute('data-u-delete')) {
       close();
       if (await confirmModal({ title: 'Eintrag löschen?', text: 'Verpflegung, Verträglichkeit und Notiz zu dieser Einheit werden entfernt.', ok: 'Löschen', danger: true })) {
@@ -369,6 +394,10 @@ function openUnitSheet(it) {
       name, art,
       createdAt: old?.createdAt || now, updatedAt: now,
     };
+    if (it.sport === 'swim') {   // Mess-Intervall nur vollständig (Länge und Gefühl) speichern
+      if ((st.messM == null) !== (st.messRpe == null)) { toast('Mess-Intervall: Länge und Gefühl antippen – oder beides leer lassen.'); return; }
+      entry.mess_m = st.messM; entry.mess_rpe = st.messRpe;
+    }
     if (!entry.id) { toast('Diese Einheit lässt sich noch nicht zuordnen.'); return; }
     // Nach dem Löschen neu erfasst: eigene ID, sonst würde die Löschmarkierung (auch von anderen Geräten) den Eintrag verstecken
     if (!old && getUnitDeleted().includes(entry.id)) entry.id = `${entry.id}-${Date.now().toString(36)}`;
