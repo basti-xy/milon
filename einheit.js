@@ -8,6 +8,10 @@
    Eintrag-ID: a-<Garmin-ID> (Aufzeichnung) oder p-<Datum>-<Plan-uid> (geplante Einheit, noch ohne Aufzeichnung).
    Die Auswertung (build_db.py) ordnet Plan-Einträge danach der Garmin-Aufzeichnung zu.
    Seit v61 auch gear { rad, rolle, schuh } = geänderte Ausrüstung (ausruestung.js), Abschnitt über der Kleidung.
+   Seit v64 (Konzept des Nutzers 01.12.2026) oben Name und Art: name = eigener Name (sonst kommt er aus Strava-Export, Plan
+   oder Garmin, siehe einheit_namen.py im Daten-Repository), art = was die Einheit sein sollte (IDs wie einheit_arten.json).
+   Gespeichert werden nur eigene Änderungen, nicht die Vorbelegung. Unter dem Namen in den Listen klein die Zeile
+   „Was passiert ist“ (ist, wöchentlich aus den Messwerten gerechnet).
    Carb-Mix (Wunsch des Nutzers 18.11.2026, ersetzt die Flaschen-Knöpfe): Scoop-Größe, Kohlenhydrate und Natrium je Gramm Pulver
    stehen nur im privaten Daten-Repository (verpflegung.json → mix, mit Quelle), nicht im Code. Milon lädt die Datei beim Abgleich.
    ========================================================================= */
@@ -18,6 +22,9 @@ const FLUID_STEPS = [250, 500, 750];   // Getränk-Knöpfe in ml (Angabe des Nut
 const MIX_PATH = 'verpflegung.json';
 const MIX_KEY = 'milon.units.mix.v1';
 const GUT_OPTIONS = [['gut', 'gut'], ['grenzwertig', 'grenzwertig'], ['probleme', 'Probleme']];
+/* Art einer Einheit – muss zu training/einheit_arten.json im Daten-Repository passen (IDs nie ändern). */
+const UNIT_ARTEN = [['locker', 'Locker'], ['grundlage', 'Grundlage'], ['long', 'Long'], ['tempo', 'Tempo'], ['kraftausdauer', 'Kraftausdauer'],
+  ['schwelle', 'Schwelle'], ['hit', 'HIT/VO2max'], ['sprints', 'Sprints'], ['technik', 'Technik'], ['test', 'Test'], ['wettkampf', 'Wettkampf'], ['frei', 'Frei/Spaß']];
 /* Belastungsempfinden – feste Bedeutung jeder Zahl, damit alle Einheiten mit demselben Maßstab bewertet werden
    (Wunsch des Nutzers 17.11.2026). Grundlage: Borg-CR10-Skala in der Form von Foster et al. (2001, „Session-RPE“):
    1, 2, 3, 4, 5, 7, 10 nach Foster; Texte für 6, 8, 9 und die Ausdauer-Beispiele (Sprechtest, Bereiche) eigene Ergänzung.
@@ -165,6 +172,10 @@ function unitEntryFor(it) {
   }
   return null;
 }
+/** Name einer Einheit in Listen: eigener Name aus Milon (sofort, auch vor dem nächsten Abruf), sonst der aus den Daten. */
+const unitName = (it) => (unitEntryFor(it)?.name || '').trim() || it.title || '';
+/** Zeile „Was passiert ist“ unter dem Namen (nur Messwerte, kommt wöchentlich aus einheit_ist.py). */
+const unitIstHtml = (ist) => (ist ? `<div class="h-row-ist">${esc(ist)}</div>` : '');
 const unitHasData = (e) => !!e && (!!e.clothing || e.carbs_g != null || e.sodium_mg != null || e.fluid_ml != null || e.gut || (e.note || '').trim() || e.rpe != null);
 /** Knopf für eine Einheit (Zeilen in Heute und Auswertung). */
 function unitBtnHtml(it) {
@@ -206,7 +217,9 @@ function openUnitSheet(it) {
   const st = {
     carbs: old?.carbs_g ?? null, parts: Array.isArray(old?.carbs_parts) ? old.carbs_parts.slice() : [], manual: false,
     fluid: old?.fluid_ml ?? null, gut: old?.gut || null, note: old?.note || '', rpe: old?.rpe ?? null, sodium: old?.sodium_mg ?? null,
+    art: old?.art || it.art || null,
   };
+  const nameStart = old?.name || it.title || '';   // Vorbelegung – gespeichert wird nur eine Änderung
   const sportName = (typeof SPORT_NAME !== 'undefined' && SPORT_NAME[it.sport]) || 'Einheit';
   const mix = getMix();
   // Kleidung (kleidung.js): nur Rad/Laufen draußen
@@ -223,6 +236,13 @@ function openUnitSheet(it) {
     <form class="modal u-sheet" role="dialog" aria-modal="true" aria-labelledby="u-title" novalidate>
       <div class="u-head"><div><div class="k">${esc(sportName)} · ${esc(dateShort(it.date))}</div><h2 id="u-title">${esc(it.title || sportName)}</h2></div>
         <button type="button" class="icon-btn sm" data-u-close aria-label="Schließen">×</button></div>
+      ${['swim', 'bike', 'run'].includes(it.sport) ? `<fieldset class="u-field"><legend class="k">Name</legend>
+        <input id="u-name" class="u-name" type="text" maxlength="120" autocomplete="off" value="${esc(nameStart)}" placeholder="${esc(it.title || sportName)}">
+        ${it.ist ? `<p class="small muted u-ist">${esc(it.ist)}</p>` : ''}
+      </fieldset>
+      <fieldset class="u-field"><legend class="k">Art <span class="muted">(was es sein sollte)</span></legend>
+        <div class="u-chips u-arts" role="radiogroup">${UNIT_ARTEN.map(([v, l]) => `<button type="button" role="radio" class="u-chip ${st.art === v ? 'is-on' : ''}" data-u-art="${v}" aria-checked="${st.art === v}">${l}</button>`).join('')}</div>
+      </fieldset>` : ''}
       <fieldset class="u-field"><legend class="k">Kohlenhydrate</legend>
         <div class="u-inrow"><input id="u-carbs" type="number" inputmode="numeric" min="0" max="2000" placeholder="0" value="${st.carbs ?? ''}"><span class="u-unit">g</span>
           <button type="button" class="btn btn-ghost btn-sm" data-u-carbs-reset ${st.carbs == null ? 'hidden' : ''}>Leeren</button></div>
@@ -303,6 +323,11 @@ function openUnitSheet(it) {
       $('u-gummy').value = '';
       return;
     }
+    if (t.dataset.uArt) {
+      st.art = st.art === t.dataset.uArt ? null : t.dataset.uArt;
+      root.querySelectorAll('[data-u-art]').forEach((b) => { const on = b.dataset.uArt === st.art; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', String(on)); });
+      return;
+    }
     if (t.dataset.uFluid) { st.fluid = (Number(st.fluid) || 0) + Number(t.dataset.uFluid); $('u-fluid').value = st.fluid; return; }
     if (t.dataset.uGut) {
       st.gut = st.gut === t.dataset.uGut ? null : t.dataset.uGut;
@@ -331,12 +356,17 @@ function openUnitSheet(it) {
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const now = new Date().toISOString();
+    // Name/Art: nur speichern, was der Nutzer geändert hat (sonst bleibt die automatische Herkunft: Strava, Plan, Garmin)
+    const nameIn = ($('u-name')?.value ?? nameStart).trim();
+    const name = nameIn === nameStart.trim() ? (old?.name || null) : (nameIn || null);
+    const art = st.art === (old?.art || it.art || null) ? (old?.art || null) : (st.art || null);
     const entry = {
       id: old?.id || unitIds(it)[0], date: it.date, sport: it.sport, title: it.title || '',
       activityId: it.activityId ? String(it.activityId) : (old?.activityId || null), planUid: it.planUid || old?.planUid || null,
       carbs_g: st.carbs, carbs_parts: st.parts, sodium_mg: st.sodium, fluid_ml: st.fluid,
       clothing: kl ? kl.value() : (old?.clothing ?? null), gut: st.gut, note: st.note.trim(), rpe: st.rpe,
       gear: typeof arSectionValue === 'function' ? arSectionValue(root, old) : (old?.gear ?? null),   // ausruestung.js: nur Abweichungen
+      name, art,
       createdAt: old?.createdAt || now, updatedAt: now,
     };
     if (!entry.id) { toast('Diese Einheit lässt sich noch nicht zuordnen.'); return; }

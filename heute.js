@@ -288,9 +288,10 @@ function todoHtml(d, s, a, now) {
   }
   // 1b. Erledigte Garmin-Einheiten ohne Plan-Eintrag (zum Erfassen von Verpflegung und Notiz)
   for (const x of (day?.done || []).filter((z) => z.id && !z.planned && ['swim', 'bike', 'run'].includes(z.sport))) {
+    const u = { date: tKey, sport: x.sport, title: x.title, activityId: x.id, start: x.start || null, min: x.min || null, art: x.art || null, ist: x.ist || null };
     rows.push(`<div class="h-row is-done"><span class="sdot s-${esc(x.sport)}" aria-hidden="true"></span>
-      <div class="h-row-main"><div class="h-row-title">${esc(`${SPORT_NAME[x.sport] || 'Einheit'} · ${x.title}`)}</div><div class="h-row-sub">${x.min ? `${fmtHM(x.min / 60)} h · ` : ''}aufgezeichnet</div></div>
-      ${typeof unitBtnHtml === 'function' ? unitBtnHtml({ date: tKey, sport: x.sport, title: x.title, activityId: x.id, start: x.start || null, min: x.min || null }) : ''}</div>`);
+      <div class="h-row-main"><div class="h-row-title">${esc(`${SPORT_NAME[x.sport] || 'Einheit'} · ${typeof unitName === 'function' ? unitName(u) : x.title}`)}</div><div class="h-row-sub">${x.min ? `${fmtHM(x.min / 60)} h · ` : ''}aufgezeichnet</div></div>
+      ${typeof unitBtnHtml === 'function' ? unitBtnHtml(u) : ''}</div>`);
   }
   // 2. Gym (nächster Split) an den Gym-Tagen, solange das Wochenziel offen ist – oder wenn heute erledigt
   if (typeof gymPlans === 'function' && gymPlans()) {
@@ -335,16 +336,19 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
   const add = (date, html) => { if (!days.has(date)) days.set(date, []); days.get(date).push(html); };
   const upcoming = new Map();   // Datum → Zeilen (noch geplant)
   const addUp = (date, html) => { if (!upcoming.has(date)) upcoming.set(date, []); upcoming.get(date).push(html); };
-  const row = (sport, title, sub, btn, cls = '') => `<div class="h-row ${cls}"><span class="sdot s-${esc(sport)}${cls === 'is-planned' ? ' o' : ''}" aria-hidden="true"></span>
-    <div class="h-row-main"><div class="h-row-title">${esc(title)}</div><div class="h-row-sub">${esc(sub)}</div></div>${btn}</div>`;
+  const row = (sport, title, sub, btn, cls = '', ist = '') => `<div class="h-row ${cls}"><span class="sdot s-${esc(sport)}${cls === 'is-planned' ? ' o' : ''}" aria-hidden="true"></span>
+    <div class="h-row-main"><div class="h-row-title">${esc(title)}</div>${sub ? `<div class="h-row-sub">${esc(sub)}</div>` : ''}${ist && typeof unitIstHtml === 'function' ? unitIstHtml(ist) : ''}</div>${btn}</div>`;
+  // erledigte Einheit: Name (eigener aus Milon zuerst), darunter klein „Was passiert ist“ (enthält Dauer und Strecke) – sonst Dauer · km
+  const doneRow = (u, km) => row(u.sport, `${SPORT_NAME[u.sport] || 'Einheit'} · ${typeof unitName === 'function' ? unitName(u) : u.title}`,
+    u.ist ? '' : meta(u.min, km), unitBtnHtml(u), '', u.ist);
   const meta = (min, km) => [min ? `${fmtHM(min / 60)} h` : '', km ? `${fmtNum(km)} km` : ''].filter(Boolean).join(' · ');
   let src = '';
   if (offset === 0 && d?.week?.from === from) {
     src = 'daily';
     for (const day of d.week.days || []) {
       for (const x of (day.done || []).filter((z) => day.date <= tKey && z.id && ['swim', 'bike', 'run'].includes(z.sport))) {
-        add(day.date, row(x.sport, `${SPORT_NAME[x.sport]} · ${x.title}`, meta(x.min, x.km),
-          unitBtnHtml({ date: day.date, sport: x.sport, title: x.title, activityId: x.id, planUid: x.plan_uid || null, start: x.start || null, min: x.min || null })));
+        add(day.date, doneRow({ date: day.date, sport: x.sport, title: x.title, activityId: x.id, planUid: x.plan_uid || null, start: x.start || null,
+          min: x.min || null, art: x.art || null, ist: x.ist || null }, x.km));
       }
       for (const p of (day.planned || []).filter((z) => !z.done && ['swim', 'bike', 'run'].includes(z.sport))) {
         if (day.date < tKey) add(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, 'aus dem Plan · nicht gemacht', '', 'is-missed'));
@@ -363,7 +367,7 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
     if (w) {
       src = 'weekly';
       for (const u of w.units || []) {
-        add(u.date, row(u.sport, `${SPORT_NAME[u.sport] || 'Einheit'} · ${u.title}`, meta(u.min, u.km), unitBtnHtml({ date: u.date, sport: u.sport, title: u.title, activityId: u.id })));
+        add(u.date, doneRow({ date: u.date, sport: u.sport, title: u.title, activityId: u.id, min: u.min || null, art: u.art || null, ist: u.ist || null }, u.km));
       }
     }
   }
