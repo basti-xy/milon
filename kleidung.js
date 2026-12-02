@@ -71,7 +71,7 @@ function klInitialState(it, old) {
   const pl = klWxPlan(it.planUid);
   let wx = w?.wx || null;
   let src = wx ? 'open-meteo' : 'nutzer';
-  const start = (w?.start || '').slice(11, 16) || it.start || (pl ? (typeof planTimeOf === 'function' ? planTimeOf(it.planUid, it.date, pl.time) : pl.time) : '');
+  const start = (w?.start || '').slice(11, 16) || it.start || (pl ? (typeof planTimeOf === 'function' ? planTimeOf(it.planUid, it.date, pl.time, pl.plc_date) : pl.time) : '');
   const min = w?.min || it.min || pl?.min || null;
   if (!wx) { const f = klWxFromHourly(klHourly(), it.date, start, min); if (f) { wx = f; src = 'vorhersage'; } }
   const r = (v) => (v == null ? null : Math.round(v));
