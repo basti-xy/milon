@@ -352,7 +352,7 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
           min: x.min || null, art: x.art || null, ist: x.ist || null }, x.km));
       }
       for (const p of (day.planned || []).filter((z) => !z.done && ['swim', 'bike', 'run'].includes(z.sport))) {
-        if (day.date < tKey) add(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, 'aus dem Plan · nicht gemacht', '', 'is-missed'));
+        if (day.date < tKey) add(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, 'aus dem Plan · nicht gemacht', typeof planTimeBtnHtml === 'function' && p.uid ? `<div class="h-row-btns">${planTimeBtnHtml(p, day.date)}</div>` : '', 'is-missed'));   // verpasst: auf einen anderen Tag schieben (v66)
         else {
           const time = typeof planTimeOf === 'function' ? planTimeOf(p.uid, day.date, p.time, p.plc_date) : p.time;
           const btns = [typeof planTimeBtnHtml === 'function' ? planTimeBtnHtml(p, day.date) : '',
