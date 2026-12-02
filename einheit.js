@@ -83,33 +83,64 @@ async function syncPlanZeiten() {
   store.set(PZ_KEY, merged.times);
   if (pzKey(merged) !== pzKey(res.data)) sync.again = true;
 }
-/** Wirksame Uhrzeit einer Plan-Einheit: eigene Änderung (gleicher Tag) oder die Zeit aus daily.json (Standard/Pushing Limits). */
-function planTimeOf(uid, date, fallback) {
-  const o = uid ? pzTimes()[uid] : null;
-  return o?.time && o.date === date ? o.time : (fallback && fallback !== '00:00' ? fallback : '');
+/* Eigene Änderung einer Plan-Einheit (plan-uhrzeiten.json): times[uid] = { date: Tag in Pushing Limits, time ('' = Standardzeit),
+   moveTo?: neuer Tag (seit v66, Wunsch des Nutzers 02.12.2026), src: 'milon' | 'kalender', updatedAt }. Gilt nur, solange Pushing
+   Limits die Einheit am Tag `date` führt (plc_date aus daily.json) – sonst gewinnt Pushing Limits (Regel in app-daten plan_zeiten.py). */
+const pzOwn = (uid, plc) => { const o = uid ? pzTimes()[uid] : null; return o && o.date === plc ? o : null; };
+/** Wirksame Uhrzeit einer Plan-Einheit: eigene Änderung oder die Zeit aus daily.json (Standard des Wochentags). plc = Tag in Pushing Limits. */
+function planTimeOf(uid, date, fallback, plc) {
+  const o = pzOwn(uid, plc || date);
+  return o?.time ? o.time : (fallback && fallback !== '00:00' ? fallback : '');
 }
-const planTimeOwn = (uid, date) => { const o = uid ? pzTimes()[uid] : null; return !!(o?.time && o.date === date); };
-/** Knopf mit der Uhrzeit (antippen = ändern). p = Plan-Einheit aus daily.json (uid, time, title). */
+const planTimeOwn = (uid, date, plc) => { const o = pzOwn(uid, plc || date); return !!(o?.time || (o?.moveTo && o.moveTo !== o.date)); };
+/** Verschiebungen aus Milon sofort zeigen (bis die Action sie in daily.json übernommen hat): Plan-Einheiten der Woche auf ihren Tag. */
+function pzApplyMoves(d) {
+  const days = d?.week?.days;
+  if (!Array.isArray(days)) return d;
+  const out = days.map((x) => ({ ...x, planned: [...(x.planned || [])] }));
+  const byDate = new Map(out.map((x) => [x.date, x]));
+  let changed = false;
+  for (const day of out) {
+    for (const p of [...day.planned]) {
+      const o = p.sport === 'race' || p.done ? null : pzOwn(p.uid, p.plc_date || day.date);
+      const target = o ? (o.moveTo || o.date) : null;
+      if (!target || target === day.date) continue;
+      day.planned = day.planned.filter((z) => z !== p);
+      changed = true;
+      // Uhrzeit: eigene oder die Standardzeit des neuen Wochentags – die kennt erst die Action, bis dahin leer
+      byDate.get(target)?.planned.push({ ...p, time: o.time || (p.moved ? p.time : ''), moved: o.moveTo ? (o.src || 'milon') : null });
+    }
+  }
+  return changed ? { ...d, week: { ...d.week, days: out } } : d;
+}
+/** Knopf mit der Uhrzeit (antippen = Tag/Uhrzeit ändern). p = Plan-Einheit aus daily.json (uid, time, title, plc_date). */
 function planTimeBtnHtml(p, date) {
   if (!p?.uid) return '';
-  const t = planTimeOf(p.uid, date, p.time);
-  const own = planTimeOwn(p.uid, date);
-  return `<button type="button" class="btn btn-ghost btn-sm pz-btn ${own ? 'is-own' : ''}" data-act="u-time" data-uid="${esc(p.uid)}" data-date="${esc(date)}"
-    data-std="${esc(p.time && p.time !== '00:00' ? p.time : '')}" data-title="${esc(p.title || '')}" aria-label="${esc(`Uhrzeit ${t || 'festlegen'}: ${p.title || ''} – ändern`)}">${esc(t || 'Uhrzeit')}</button>`;
+  const plc = p.plc_date || date;
+  const t = planTimeOf(p.uid, date, p.time, plc);
+  const own = planTimeOwn(p.uid, date, plc);
+  return `<button type="button" class="btn btn-ghost btn-sm pz-btn ${own ? 'is-own' : ''}" data-act="u-time" data-uid="${esc(p.uid)}" data-date="${esc(date)}" data-plc="${esc(plc)}"
+    data-std="${esc(p.time && p.time !== '00:00' ? p.time : '')}" data-title="${esc(p.title || '')}" aria-label="${esc(`Uhrzeit ${t || 'festlegen'}: ${p.title || ''} – Tag oder Uhrzeit ändern`)}">${esc(t || 'Uhrzeit')}</button>`;
 }
-function savePlanTime(uid, date, time) {
-  store.set(PZ_KEY, { ...pzTimes(), [uid]: { date, time: time || '', updatedAt: new Date().toISOString() } });
+function savePlanTime(uid, plc, time, moveTo) {
+  const o = { date: plc, time: time || '', src: 'milon', updatedAt: new Date().toISOString() };
+  if (moveTo && moveTo !== plc) o.moveTo = moveTo;
+  store.set(PZ_KEY, { ...pzTimes(), [uid]: o });
   scheduleSync(800);
 }
 function planTimeModal(el) {
   const { uid, date, std, title } = el.dataset;
-  const cur = planTimeOf(uid, date, std);
+  const plc = el.dataset.plc || date;
+  const own = pzOwn(uid, plc);
+  const cur = planTimeOf(uid, date, std, plc);
   modalRoot.innerHTML = `<div class="modal-backdrop">
     <form class="modal" role="dialog" aria-modal="true" aria-labelledby="pz-title" novalidate>
-      <h2 id="pz-title">Uhrzeit</h2>
-      <p class="small muted">${esc(title)} · ${esc(dateShort(date))}. Gilt nur für diese Einheit; die Wettervorhersage passt sich an.</p>
-      <label class="pz-row">Start <input type="time" id="pz-time" value="${esc(cur)}" step="300"></label>
-      ${planTimeOwn(uid, date) ? `<button type="button" class="btn btn-ghost btn-sm" data-pz="reset">Zurück auf ${esc(std || 'Standard')}</button>` : ''}
+      <h2 id="pz-title">Tag und Uhrzeit</h2>
+      <p class="small muted">${esc(title)}${plc !== date ? ` · im Plan am ${esc(dateShort(plc))}` : ''} – gilt nur für diese Einheit; die Wettervorhersage passt sich an.
+        Ohne eigene Uhrzeit gilt die Standardzeit des Wochentags.</p>
+      <label class="pz-row">Tag <input type="date" id="pz-date" value="${esc(date)}"></label>
+      <label class="pz-row">Start <input type="time" id="pz-time" value="${esc(own?.time || '')}" placeholder="${esc(cur)}" step="300"></label>
+      ${planTimeOwn(uid, date, plc) ? `<button type="button" class="btn btn-ghost btn-sm" data-pz="reset">Zurück auf den Plan (${esc(dateShort(plc))}, Standardzeit)</button>` : ''}
       <div class="modal-actions">
         <button type="button" class="btn btn-ghost" data-pz="cancel">Abbrechen</button>
         <button type="submit" class="btn btn-primary">Speichern</button>
@@ -123,13 +154,16 @@ function planTimeModal(el) {
     if (e.target === root) { close(); return; }
     const b = e.target.closest('button');
     if (b?.dataset.pz === 'cancel') close();
-    else if (b?.dataset.pz === 'reset') { savePlanTime(uid, date, ''); close(true); }
+    else if (b?.dataset.pz === 'reset') { savePlanTime(uid, plc, ''); close(true); }
   });
   root.querySelector('form').addEventListener('submit', (e) => {
     e.preventDefault();
     const v = root.querySelector('#pz-time').value;
-    if (!/^\d{2}:\d{2}$/.test(v)) { close(); return; }
-    savePlanTime(uid, date, v === std ? '' : v);   // gleich der Standardzeit = keine eigene Änderung
+    const day = root.querySelector('#pz-date').value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { toast('Bitte einen Tag wählen.'); return; }
+    if (v && !/^\d{2}:\d{2}$/.test(v)) { close(); return; }
+    // gleicher Tag und Standardzeit = keine eigene Uhrzeit; bei neuem Tag gilt ohne Eingabe dessen Standardzeit
+    savePlanTime(uid, plc, day === date && v === std && !own?.time ? '' : v, day);
     close(true);
   });
   document.addEventListener('keydown', onKey, true);

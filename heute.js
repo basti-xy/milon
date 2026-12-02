@@ -17,7 +17,8 @@ const SPORT_SHORT = { swim: 'Schw', bike: 'Rad', run: 'Lauf' };
 const SPORT_NAME = { swim: 'Schwimmen', bike: 'Rad', run: 'Laufen', strength: 'Kraft', race: 'Wettkampf', stretch: 'Dehnen' };
 
 /* ---------- Daten ---------- */
-const healthData = () => { const d = store.get(HEALTH_KEY, null); return d && Array.isArray(d.metrics) ? d : null; };
+// Verschiebungen aus Milon gleich zeigen (pzApplyMoves in einheit.js), bis die Action sie in daily.json übernommen hat
+const healthData = () => { const d = store.get(HEALTH_KEY, null); return d && Array.isArray(d.metrics) ? (typeof pzApplyMoves === 'function' ? pzApplyMoves(d) : d) : null; };
 const historyData = () => { const d = store.get(HISTORY_KEY, null); return d && Array.isArray(d.dates) ? d : null; };
 
 async function loadHealth() {
@@ -275,7 +276,7 @@ function todoHtml(d, s, a, now) {
   for (const it of (day?.planned || []).filter((x) => x.sport !== 'strength')) {
     if (!it.done && it.min) openMin += it.min;
     const title = `${SPORT_NAME[it.sport] || 'Einheit'} · ${it.title}`;
-    const time = typeof planTimeOf === 'function' ? planTimeOf(it.uid, tKey, it.time) : (it.time !== '00:00' ? it.time : '');
+    const time = typeof planTimeOf === 'function' ? planTimeOf(it.uid, tKey, it.time, it.plc_date) : (it.time !== '00:00' ? it.time : '');
     const ubtn = typeof unitBtnHtml === 'function' && (it.uid || it.activity_id)
       ? unitBtnHtml({ date: tKey, sport: it.sport, title: it.title, planUid: it.uid || null, activityId: it.activity_id || null, start: time || null, min: it.min || null }) : '';
     const tbtn = !it.done && typeof planTimeBtnHtml === 'function' ? planTimeBtnHtml(it, tKey) : '';
@@ -351,9 +352,9 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
           min: x.min || null, art: x.art || null, ist: x.ist || null }, x.km));
       }
       for (const p of (day.planned || []).filter((z) => !z.done && ['swim', 'bike', 'run'].includes(z.sport))) {
-        if (day.date < tKey) add(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, 'aus dem Plan · nicht gemacht', '', 'is-missed'));
+        if (day.date < tKey) add(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, 'aus dem Plan · nicht gemacht', typeof planTimeBtnHtml === 'function' && p.uid ? `<div class="h-row-btns">${planTimeBtnHtml(p, day.date)}</div>` : '', 'is-missed'));   // verpasst: auf einen anderen Tag schieben (v66)
         else {
-          const time = typeof planTimeOf === 'function' ? planTimeOf(p.uid, day.date, p.time) : p.time;
+          const time = typeof planTimeOf === 'function' ? planTimeOf(p.uid, day.date, p.time, p.plc_date) : p.time;
           const btns = [typeof planTimeBtnHtml === 'function' ? planTimeBtnHtml(p, day.date) : '',
             typeof klPlanLinkHtml === 'function' ? klPlanLinkHtml({ ...p, date: day.date }) : '',
             day.date === tKey && p.uid ? unitBtnHtml({ date: day.date, sport: p.sport, title: p.title, planUid: p.uid, start: time || null, min: p.min || null }) : ''].join('');
