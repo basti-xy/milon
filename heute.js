@@ -127,6 +127,60 @@ async function refreshHealthNow({ auto = false } = {}) {
   if (refresh.startedAt === startedAt) setRefresh('error', 'Keine Rückmeldung von GitHub – später unter „Jetzt abgleichen“ erneut laden.', refresh.url);
 }
 
+/* ---------- Kalender abgleichen: startet den Workflow „Kalender“ (kalender.yml, v67, Wunsch des Nutzers 02.12.2026) ----------
+   Erst Milon abgleichen (eigene Verschiebungen nach GitHub), dann im iCloud-Kalender „Sport“ Verschiebungen/Löschungen übernehmen
+   und Termine schreiben (training/kalender.py), danach Tagesdaten und Milon neu laden. Dauert etwa 30 Sekunden. */
+const KAL_WORKFLOW = 'kalender.yml';
+const kal = { status: 'idle', message: '', url: '', startedAt: 0 };
+function kalStatusHtml() {
+  if (kal.status === 'idle') return '';
+  const icon = { running: '…', done: '✓', error: '!' }[kal.status] || '';
+  return `<p class="small ${kal.status === 'error' ? 'warn' : kal.status === 'done' ? 'ok' : 'muted'}">${icon} ${esc(kal.message)}${kal.url ? ` <a href="${esc(kal.url)}" target="_blank" rel="noopener">Auf GitHub ansehen</a>` : ''}</p>`;
+}
+function setKal(status, message, url = kal.url) {
+  Object.assign(kal, { status, message, url });
+  document.querySelectorAll('.kal-status').forEach((b) => { b.innerHTML = kalStatusHtml(); });
+  document.querySelectorAll('[data-act="h-kal"]').forEach((b) => { b.disabled = status === 'running'; });
+}
+function kalBtnHtml() {
+  if (!GHSync.getConfig()) return '';
+  return `<div class="kal-box"><button class="btn btn-secondary btn-sm" data-act="h-kal" ${kal.status === 'running' ? 'disabled' : ''}>Kalender abgleichen</button><div class="kal-status">${kalStatusHtml()}</div></div>`;
+}
+async function kalSyncNow() {
+  const c = GHSync.getConfig();
+  if (!c || kal.status === 'running') return;
+  if (navigator.onLine === false) { setKal('error', 'Offline – ohne Internet geht der Abgleich nicht.', ''); return; }
+  const startedAt = Date.now();
+  kal.startedAt = startedAt;
+  setKal('running', 'Milon wird abgeglichen …', '');
+  try { await runSync(); } catch { /* weiter – der Kalender-Abgleich klappt auch ohne */ }
+  try {
+    await GHSync.repoApi(c, 'POST', `/actions/workflows/${KAL_WORKFLOW}/dispatches`, { ref: c.branch || 'main', inputs: { modus: 'sync' } });
+  } catch (e) {
+    setKal('error', e.status === 403 || e.status === 404 ? 'Dem Token fehlt „Actions: Read and write“ – auf GitHub ergänzen.' : (e.message || 'Start fehlgeschlagen.'), '');
+    return;
+  }
+  setKal('running', 'Kalender wird abgeglichen … (ca. 30 Sekunden)');
+  const deadline = startedAt + 4 * 60 * 1000;
+  while (Date.now() < deadline && kal.startedAt === startedAt) {
+    await new Promise((r) => setTimeout(r, 5000));
+    let wf = null;
+    try {
+      const r = await GHSync.repoApi(c, 'GET', `/actions/workflows/${KAL_WORKFLOW}/runs?event=workflow_dispatch&per_page=5`);
+      wf = (r?.workflow_runs || []).find((x) => Date.parse(x.created_at) >= startedAt - 60000) || null;
+    } catch { continue; }
+    if (!wf) continue;
+    if (wf.status !== 'completed') { setKal('running', wf.status === 'queued' ? 'Wartet auf GitHub …' : 'Kalender wird abgeglichen …', wf.html_url); continue; }
+    await loadHealth();
+    try { await runSync(); } catch { /* Verschiebungen aus dem Kalender kommen beim nächsten Abgleich */ }
+    if (wf.conclusion === 'success') setKal('done', 'Fertig – Kalender und Milon sind abgeglichen.', '');
+    else setKal('error', 'Der Kalender-Abgleich ist fehlgeschlagen.', wf.html_url);
+    rerenderCurrent();
+    return;
+  }
+  if (kal.startedAt === startedAt) setKal('error', 'Keine Rückmeldung von GitHub – später erneut versuchen.', kal.url);
+}
+
 /** Karte in den Einstellungen. */
 function refreshCardHtml() {
   if (!GHSync.getConfig()) return '';
@@ -142,6 +196,10 @@ function refreshCardHtml() {
     <div id="refresh-status">${refreshStatusHtml()}</div>
     <div class="btn-row"><button class="btn btn-secondary" data-act="h-refresh" ${refresh.status === 'running' ? 'disabled' : ''}>Garmin & Plan jetzt abrufen</button></div>
     <p class="small muted">Braucht im Token zusätzlich die Berechtigung „Actions: Read and write“.</p>
+    <h3 class="card-sub">Kalender „Sport“</h3>
+    <p class="small muted">Übernimmt Verschiebungen und Löschungen aus dem iCloud-Kalender und trägt neue Einheiten, Gym und ABS ein
+      (sonst bei jedem Tagesdaten-Abruf).</p>
+    ${kalBtnHtml()}
   </section>`;
 }
 
@@ -351,6 +409,12 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
         add(day.date, doneRow({ date: day.date, sport: x.sport, title: x.title, activityId: x.id, planUid: x.plan_uid || null, start: x.start || null,
           min: x.min || null, art: x.art || null, ist: x.ist || null }, x.km));
       }
+      for (const p of (day.skipped || [])) {   // im Kalender gelöscht = gestrichen (v67)
+        const own = typeof pzOwn === 'function' ? pzOwn(p.uid, p.plc_date) : null;
+        const back = !!own && !own.skip;   // schon zurückgeholt, Abgleich steht aus
+        addUp(day.date, row(p.sport, `${SPORT_NAME[p.sport] || 'Einheit'} · ${p.title}`, back ? 'wird zurückgeholt …' : 'im Kalender gestrichen',
+          back ? '' : `<div class="h-row-btns"><button class="btn btn-ghost btn-sm" data-act="h-unskip" data-uid="${esc(p.uid)}" data-plc="${esc(p.plc_date)}">Zurückholen</button></div>`, 'is-missed'));
+      }
       for (const p of (day.planned || []).filter((z) => !z.done && ['swim', 'bike', 'run'].includes(z.sport))) {
         if (day.date < tKey) add(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, 'aus dem Plan · nicht gemacht', typeof planTimeBtnHtml === 'function' && p.uid ? `<div class="h-row-btns">${planTimeBtnHtml(p, day.date)}</div>` : '', 'is-missed'));   // verpasst: auf einen anderen Tag schieben (v66)
         else {
@@ -412,6 +476,7 @@ function renderWoche() {
     </div>
     ${w && (w.n || w.nUp) ? `<p class="small muted h-uw-count">${esc([w.nUp ? `${w.nUp} geplant` : '', w.n ? `${w.n} erledigt` : ''].filter(Boolean).join(' · '))}</p>` : ''}
     <section class="tile h-uw">${w ? w.html : '<div class="h-empty">Noch keine Daten.</div>'}</section>
+    ${hUnitsWeek === 0 ? kalBtnHtml() : ''}
   </div>`;
 }
 function dehnRow(r, label, btn, { done = false, sub = '' } = {}) {
@@ -765,6 +830,13 @@ function renderTraining() {
 function handleHeuteAction(act, el) {
   if (handleLoadAction(act, el)) return; // belastung.js
   if (act === 'h-refresh') { refreshHealthNow(); return; }
+  if (act === 'h-kal') { kalSyncNow(); return; }
+  if (act === 'h-unskip') {   // im Kalender gestrichene Plan-Einheit zurückholen (v67): eigene Änderung ohne skip, dann Kalender abgleichen
+    store.set(PZ_KEY, { ...pzTimes(), [el.dataset.uid]: { date: el.dataset.plc, time: '', src: 'milon', updatedAt: new Date().toISOString() } });
+    toast('Kommt nach dem Kalender-Abgleich zurück.');
+    kalSyncNow();
+    return;
+  }
   if (act === 'h-uw-prev' || act === 'h-uw-next') { hUnitsWeek = Math.max(0, hUnitsWeek + (act === 'h-uw-prev' ? 1 : -1)); renderWoche(); window.scrollTo(0, 0); return; }
   if (act === 'h-kd-range') { kdDays = Number(el.dataset.days) || 30; renderKoerper(currentRoute().arg); return; }
   if (act === 'h-cal-prev' || act === 'h-cal-next') {

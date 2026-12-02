@@ -1161,3 +1161,7 @@ button.ar-old-row { width: 100%; background: transparent; border-left: 0; border
 .ar-check { display: flex; align-items: center; gap: 10px; font-size: .9rem; min-height: 44px; }
 .ar-check input { width: 22px; height: 22px; accent-color: var(--ink); }
 .ar-unit-gear .ar-lab { color: var(--ink); }
+/* Kalender abgleichen (v67) */
+.kal-box { margin: 12px 0 0; }
+.kal-box .kal-status p { margin: 6px 0 0; }
+.card-sub { font-size: 15px; margin: 16px 0 4px; }
