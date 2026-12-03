@@ -182,6 +182,8 @@ async function syncUnitLog() {
     message: `Milon: ${getUnitEntries().length} erfasste Einheiten`,
   });
   const merged = mergeUnits(unitSnapshot(), res.data);
+  const fresh = typeof klRefreshWx === 'function' ? klRefreshWx(merged.entries) : null;   // kleidung.js: Vorhersage → Wetter zur echten Startzeit
+  if (fresh) merged.entries = fresh;
   store.set(UNIT_KEYS.entries, merged.entries);
   store.set(UNIT_KEYS.deleted, merged.deleted);
   if (unitKey(merged) !== unitKey(res.data)) sync.again = true;
