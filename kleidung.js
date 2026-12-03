@@ -31,6 +31,34 @@ async function loadKleidung() {
   }
 }
 
+/** Wetter nachziehen (v68, Wunsch des Nutzers 03.12.2026): Wurde beim Erfassen das Wetter aus der Vorhersage zur geplanten Uhrzeit
+ *  genommen (wxSrc 'vorhersage' – noch keine Garmin-Aufzeichnung da) und nichts von Hand geändert (jede Änderung an Wetter oder
+ *  Stufen macht wxSrc 'nutzer'), ersetzt Milon es, sobald die Aufzeichnung mit Wetter da ist: Wetter zur echten Startzeit,
+ *  Wind/Nässe/Licht, Intensität (Pulszonen) und Dauer. Kleidung, Bewertungen und Notiz bleiben. Zuordnung über die Garmin-ID,
+ *  sonst über die Plan-Einheit (einheit-wetter.json → items[].plan_uid) am selben Tag. Gibt die geänderte Liste oder null zurück. */
+function klRefreshWx(entries) {
+  const M = klModel()?.modell;
+  const items = klWx();
+  if (!M || !Array.isArray(entries)) return null;
+  let n = 0;
+  const r = (v) => (v == null ? null : Math.round(v));
+  const out = entries.map((e) => {
+    const c = e?.clothing;
+    if (!c || c.wxSrc !== 'vorhersage') return e;
+    const w = (e.activityId && items[String(e.activityId)])
+      || (e.planUid ? Object.values(items).find((x) => x.plan_uid === e.planUid && (x.start || '').slice(0, 10) === e.date) : null);
+    if (!w?.wx || w.outdoor === false) return e;
+    const wx = w.wx;
+    n += 1;
+    return { ...e, updatedAt: new Date().toISOString(), clothing: { ...c,
+      temp: r(wx.temp), feelsLike: r(wx.feels), windKmh: r(wx.wind), gustKmh: r(wx.gust),
+      wind: klWindStufe(wx.wind, wx.gust, M) || c.wind, wet: klNaesse(wx.precip_max, M) || c.wet, light: klLicht(wx.sun_s, wx.dark_share, M) || c.light,
+      intensity: klIntensitaet(w.zones, M) || c.intensity, duration: (w.min ? klDauer(c.sport, w.min, M) : null) || c.duration,
+      wxSrc: 'open-meteo', wxUpdated: new Date().toISOString().slice(0, 10) } };
+  });
+  return n ? out : null;
+}
+
 /** Bisher verwendete Kleidungsnamen für die Autovervollständigung einer Kategorie (Wunsch des Nutzers 29.11.2026):
  *  nur aus derselben Kategorie und derselben Sportart – außer Kategorien in modell.gemeinsameKategorien (z. B. Baselayer,
  *  Sonstiges), die zwischen Rad und Laufen geteilt werden. */
@@ -162,7 +190,7 @@ function klBind(root, st) {
     const grey = all.length - n;
     $('kl-sum').textContent = [r ? `${klNum(st.temp)} °C` : '', n ? `${n} Teile` : ''].filter(Boolean).join(' · ');
     $('kl-src').textContent = st._src === 'open-meteo' && !st._edited ? 'Wetter vorbelegt: Open-Meteo (Modellwerte zur Startzeit, Ort auf ca. 10 km gerundet) – bitte prüfen.'
-      : st._src === 'vorhersage' && !st._edited ? `Wetter vorbelegt: Open-Meteo-Vorhersage für ${st._wxTime || 'die Startzeit'} Uhr (Ort auf ca. 10 km gerundet) – bitte prüfen.`
+      : st._src === 'vorhersage' && !st._edited ? `Wetter vorbelegt: Open-Meteo-Vorhersage für ${st._wxTime || 'die Startzeit'} Uhr (Ort auf ca. 10 km gerundet). Änderst du es nicht von Hand, ersetzt Milon es später durch das Wetter zur echten Startzeit aus der Garmin-Aufzeichnung.`
       : st._src === 'import' ? 'Aus dem früheren Kleidungs-Tool übernommen.' : '';
     // Hinweis je leerer Kategorie: Empfehlung für die aktuelle Stufe zum Antippen
     const rec = klRecommend(st);
