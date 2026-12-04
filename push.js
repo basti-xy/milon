@@ -49,7 +49,7 @@ function trackedOpenCount(now = new Date()) {
     const wc = weekCounts(weekKey(now), list);
     const today = wc.all.filter((x) => x.date === dayKey(now));
     const next = nextSplit(list);
-    if (next && !today.length && (savedDraft(next.id) || (wc.n < wc.target && gymDays().includes(now.getDay())))) n++;
+    if (next && !today.length && (savedDraft(next.id) || (wc.n < wc.target && isGymDay(dayKey(now))))) n++;   // Kalender-Termin oder Gym-Tag (v69)
   }
   return n;
 }
