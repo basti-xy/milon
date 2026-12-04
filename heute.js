@@ -325,6 +325,18 @@ function assessHtml(d) {
 
 /* ---------- Steht heute an ---------- */
 const gymDays = () => (Array.isArray(cfg.gymDays) ? cfg.gymDays : [1, 3, 5]); // getDay(): 0 = So, 1 = Mo …
+/** Gym-Termine aus dem Kalender „Sport“ am Tag k (daily.json → week.days[].gym: time, title, split, done; seit v69, Wunsch des
+ *  Nutzers 04.12.2026) – null, wenn es für diese Woche keine Kalenderdaten gibt (dann gelten die festen Gym-Tage). */
+function gymCalDay(k) {
+  const w = healthData()?.week;
+  if (!w?.gym_kalender || !(k >= w.from && k <= w.to)) return null;
+  return (w.days || []).find((x) => x.date === k)?.gym || [];
+}
+/** Ist am Tag k Gym geplant? Offener Termin im Kalender, ohne Kalenderdaten der feste Gym-Tag. Gleiche Regel in push_send.py. */
+function isGymDay(k) {
+  const c = gymCalDay(k);
+  return c ? c.some((g) => !g.done) : gymDays().includes(parseDay(k).getDay());
+}
 function todoHtml(d, s, a, now) {
   const tKey = dayKey(now);
   const rows = [];
@@ -363,11 +375,12 @@ function todoHtml(d, s, a, now) {
     if (doneToday) {
       rows.push(`<div class="h-row is-done"><span class="sdot s-strength" aria-hidden="true"></span>
         <div class="h-row-main"><div class="h-row-title">Gym · ${esc(splitById(doneToday.splitId)?.name || doneToday.splitName || '')}</div><div class="h-row-sub">diese Woche ${wc.n} von ${wc.target}</div></div></div>`);
-    } else if (next && !today.length && (draft || (wc.n < wc.target && gymDays().includes(now.getDay())))) {
+    } else if (next && !today.length && (draft || (wc.n < wc.target && isGymDay(tKey)))) {
       const n = next.exercises.filter((e) => !COLLAPSED_BLOCKS.includes(e.block) && e.block !== 'warmup').length;
+      const time = (gymCalDay(tKey) || []).find((g) => !g.done)?.time;
       openMin += 60;
       rows.push(`<div class="h-row"><span class="sdot s-strength" aria-hidden="true"></span>
-        <div class="h-row-main"><div class="h-row-title">Gym · ${esc(next.name)}</div><div class="h-row-sub">${n} Übungen · diese Woche ${wc.n} von ${wc.target}${draft ? ' · begonnen' : ''}</div></div>
+        <div class="h-row-main"><div class="h-row-title">Gym · ${esc(next.name)}</div><div class="h-row-sub">${time ? `${esc(time)} · ` : ''}${n} Übungen · diese Woche ${wc.n} von ${wc.target}${draft ? ' · begonnen' : ''}</div></div>
         <a class="btn" href="#/gym/log/${encodeURIComponent(next.id)}">${draft ? 'Fortsetzen' : 'Erfassen'}</a></div>`);
     }
   }
@@ -424,6 +437,23 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
             day.date === tKey && p.uid ? unitBtnHtml({ date: day.date, sport: p.sport, title: p.title, planUid: p.uid, start: time || null, min: p.min || null }) : ''].join('');
           addUp(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, [p.min ? `${fmtHM(p.min / 60)} h` : '', 'geplant'].filter(Boolean).join(' · '),
             `<div class="h-row-btns">${btns}</div>`, 'is-planned'));
+        }
+      }
+    }
+    // Gym noch geplant (v69): Termine aus dem Kalender „Sport“ (ohne Kalenderdaten die festen Gym-Tage), bis das Wochenziel erreicht ist
+    if (typeof gymPlans === 'function' && gymPlans()) {
+      const list = getGymSessions();
+      const wc = weekCounts(weekKey(now), list);
+      let open = wc.target - wc.n;
+      for (const day of d.week.days || []) {
+        if (open <= 0 || day.date < tKey || list.some((x) => x.date === day.date && !isSkip(x))) continue;
+        const cal = gymCalDay(day.date);
+        for (const g of cal ? cal.filter((z) => !z.done) : (isGymDay(day.date) ? [{}] : [])) {
+          if (open-- <= 0) break;
+          const sp = (g.split && splitById(g.split)) || nextSplit(list);
+          const btn = day.date === tKey && sp ? `<div class="h-row-btns"><a class="btn btn-sm" href="#/gym/log/${encodeURIComponent(sp.id)}">Erfassen</a></div>` : '';
+          addUp(day.date, row('strength', `Gym · ${sp?.name || (g.title || '').replace(/^Gym - /, '') || 'Gym'}`,
+            [g.time || '', cal ? 'im Kalender' : 'geplant'].filter(Boolean).join(' · '), btn, 'is-planned'));
         }
       }
     }
@@ -559,7 +589,7 @@ function dayDots(k, d, s, now) {
   for (const x of (day?.done || []).filter((x) => !x.planned && ['swim', 'bike', 'run'].includes(x.sport))) dots.push({ c: x.sport, o: false });
   const sessions = typeof getGymSessions === 'function' ? getGymSessions().filter((x) => x.date === k && !isSkip(x)) : [];
   if (sessions.length) dots.push({ c: 'strength', o: false });
-  else if (k >= tKey && typeof gymPlans === 'function' && gymPlans() && gymDays().includes(parseDay(k).getDay())) {
+  else if (k >= tKey && typeof gymPlans === 'function' && gymPlans() && isGymDay(k)) {
     const wc = weekCounts(weekKey(parseDay(k)), getGymSessions());
     if (wc.n < wc.target && weekKey(parseDay(k)) === weekKey(now)) dots.push({ c: 'strength', o: true });
   }
@@ -660,7 +690,7 @@ function gcalHtml(now, offset = 0, { compact = false } = {}) {
     const dots = [];
     const gym = typeof getGymSessions === 'function' ? getGymSessions().filter((x) => x.date === k && !isSkip(x)) : [];
     if (gym.length) dots.push({ c: 'strength' });
-    else if (k >= tKey && typeof gymPlans === 'function' && gymPlans() && gymDays().includes(day.getDay()) && weekKey(day) === weekKey(now)) {
+    else if (k >= tKey && typeof gymPlans === 'function' && gymPlans() && isGymDay(k) && weekKey(day) === weekKey(now)) {
       const wc = weekCounts(weekKey(now), getGymSessions());
       if (wc.n < wc.target) dots.push({ c: 'strength', o: true });
     }
@@ -802,7 +832,7 @@ function renderTraining() {
         <span class="k">Gym-Streak</span>
         <div class="num">${gst.current}<small> ${plural(gst.current, 'Woche', 'Wochen')}</small></div>
         <div class="sub">Rekord ${gst.best} · Joker ${gst.jokerUsedThisMonth ? 'diesen Monat weg' : 'frei'}</div>
-        <div class="sub">Wochenziel ${weeklyTarget()} · Gym-Tage ${esc(gymDays().map((x) => WD_SHORT[(x + 6) % 7]).join(', '))}</div>
+        <div class="sub">Wochenziel ${weeklyTarget()} · ${healthData()?.week?.gym_kalender ? 'Gym-Tage aus dem Kalender' : `Gym-Tage ${esc(gymDays().map((x) => WD_SHORT[(x + 6) % 7]).join(', '))}`}</div>
       </section>` : ''}
     </div>
     ${typeof statsTileHtml === 'function' ? statsTileHtml() : ''}
