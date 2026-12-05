@@ -1427,7 +1427,7 @@ function nextWeekHtml(n) {
         const chg = i.change ? `<span class="tw-chg c-${esc(i.change.type)}">${esc(i.change.text)}</span>` : '';
         const head = `<span class="tw-dot s-${esc(i.sport)}" aria-hidden="true"></span><span class="tw-plan-title">${esc(i.title)}</span><span class="small muted">${i.sport === 'race' ? 'Wettkampf' : fmtMin(i.min)}</span>${chg}`;
         return i.desc
-          ? `<details class="tw-plan"><summary>${head}</summary><p class="small">${esc(i.desc)}</p></details>`
+          ? `<details class="tw-plan"><summary>${head}</summary><p class="small${i.change?.type === 'own' ? ' tw-pre' : ''}">${esc(i.desc)}</p></details>`
           : `<div class="tw-plan"><div class="tw-plan-row">${head}</div></div>`;
       }).join('')}</div>
     </div>`).join('');
