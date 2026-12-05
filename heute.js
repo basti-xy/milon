@@ -337,6 +337,17 @@ function isGymDay(k) {
   const c = gymCalDay(k);
   return c ? c.some((g) => !g.done) : gymDays().includes(parseDay(k).getDay());
 }
+/** Eigenes Schwimm-Set (app-daten training/schwimm_plan.py, v70, Entscheidung des Nutzers 05.12.2026: ersetzt in seiner Woche
+   das Schwimmen aus Pushing Limits): Meter · Bahn · Equipment, darunter das Set Zeile für Zeile wie in der Druckversion,
+   Hinweise und Regeln grau. s = planned[].swim_set aus daily.json. */
+function swimSetHtml(s) {
+  if (!s) return '';
+  const eq = s.equipment && !/^keins?$/i.test(s.equipment.trim()) ? `Equipment: ${s.equipment}` : '';
+  const head = [s.meter ? `${fmtNum(s.meter, 0)} m` : '', s.bahn || '', eq].filter(Boolean).join(' · ');
+  const lines = (s.set || '').split('\n').filter((l) => l.trim())
+    .map((l) => `<li${/^(Hinweis|Regel)\b/i.test(l.trim()) ? ' class="muted"' : ''}>${esc(l.trim())}</li>`).join('');
+  return `<div class="h-swimset">${head ? `<div class="h-swimset-head">${esc(head)}</div>` : ''}<ul>${lines}</ul></div>`;
+}
 function todoHtml(d, s, a, now) {
   const tKey = dayKey(now);
   const rows = [];
@@ -352,7 +363,7 @@ function todoHtml(d, s, a, now) {
     const tbtn = !it.done && typeof planTimeBtnHtml === 'function' ? planTimeBtnHtml(it, tKey) : '';
     rows.push(`<div class="h-row ${it.done ? 'is-done' : ''}">
       <span class="sdot s-${esc(it.sport)}" aria-hidden="true"></span>
-      <div class="h-row-main">${it.desc ? `<details><summary><div class="h-row-title">${esc(title)}</div><div class="h-row-sub">${[it.min ? `${fmtHM(it.min / 60)} h` : '', tbtn ? '' : time, 'aus dem Plan · Details'].filter(Boolean).join(' · ')}</div></summary><p class="h-row-desc">${esc(it.desc)}</p></details>`
+      <div class="h-row-main">${it.desc || it.swim_set ? `<details><summary><div class="h-row-title">${esc(title)}</div><div class="h-row-sub">${[it.min ? `${fmtHM(it.min / 60)} h` : '', tbtn ? '' : time, it.swim_set ? 'dein Set · aufklappen' : 'aus dem Plan · Details'].filter(Boolean).join(' · ')}</div></summary>${it.swim_set ? swimSetHtml(it.swim_set) : `<p class="h-row-desc">${esc(it.desc)}</p>`}</details>`
         : `<div class="h-row-title">${esc(title)}</div><div class="h-row-sub">${it.min ? `${fmtHM(it.min / 60)} h · ` : ''}aus dem Plan</div>`}</div>
       <div class="h-row-btns">${tbtn}${typeof klPlanLinkHtml === 'function' ? klPlanLinkHtml(it) : ''}${ubtn}</div>
     </div>`);
@@ -408,8 +419,11 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
   const add = (date, html) => { if (!days.has(date)) days.set(date, []); days.get(date).push(html); };
   const upcoming = new Map();   // Datum → Zeilen (noch geplant)
   const addUp = (date, html) => { if (!upcoming.has(date)) upcoming.set(date, []); upcoming.get(date).push(html); };
-  const row = (sport, title, sub, btn, cls = '', ist = '') => `<div class="h-row ${cls}"><span class="sdot s-${esc(sport)}${cls === 'is-planned' ? ' o' : ''}" aria-hidden="true"></span>
-    <div class="h-row-main"><div class="h-row-title">${esc(title)}</div>${sub ? `<div class="h-row-sub">${esc(sub)}</div>` : ''}${ist && typeof unitIstHtml === 'function' ? unitIstHtml(ist) : ''}</div>${btn}</div>`;
+  const row = (sport, title, sub, btn, cls = '', ist = '', more = '') => {
+    const head = `<div class="h-row-title">${esc(title)}</div>${sub ? `<div class="h-row-sub">${esc(sub)}</div>` : ''}`;
+    return `<div class="h-row ${cls}"><span class="sdot s-${esc(sport)}${cls === 'is-planned' ? ' o' : ''}" aria-hidden="true"></span>
+    <div class="h-row-main">${more ? `<details><summary>${head}</summary>${more}</details>` : head}${ist && typeof unitIstHtml === 'function' ? unitIstHtml(ist) : ''}</div>${btn}</div>`;
+  };
   // erledigte Einheit: Name (eigener aus Milon zuerst), darunter klein „Was passiert ist“ (enthält Dauer und Strecke) – sonst Dauer · km
   const doneRow = (u, km) => row(u.sport, `${SPORT_NAME[u.sport] || 'Einheit'} · ${typeof unitName === 'function' ? unitName(u) : u.title}`,
     u.ist ? '' : meta(u.min, km), unitBtnHtml(u), '', u.ist);
@@ -429,14 +443,14 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
           back ? '' : `<div class="h-row-btns"><button class="btn btn-ghost btn-sm" data-act="h-unskip" data-uid="${esc(p.uid)}" data-plc="${esc(p.plc_date)}">Zurückholen</button></div>`, 'is-missed'));
       }
       for (const p of (day.planned || []).filter((z) => !z.done && ['swim', 'bike', 'run'].includes(z.sport))) {
-        if (day.date < tKey) add(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, 'aus dem Plan · nicht gemacht', typeof planTimeBtnHtml === 'function' && p.uid ? `<div class="h-row-btns">${planTimeBtnHtml(p, day.date)}</div>` : '', 'is-missed'));   // verpasst: auf einen anderen Tag schieben (v66)
+        if (day.date < tKey) add(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, `${p.swim_set ? 'dein Set' : 'aus dem Plan'} · nicht gemacht`, typeof planTimeBtnHtml === 'function' && p.uid ? `<div class="h-row-btns">${planTimeBtnHtml(p, day.date)}</div>` : '', 'is-missed', '', swimSetHtml(p.swim_set)));   // verpasst: auf einen anderen Tag schieben (v66)
         else {
           const time = typeof planTimeOf === 'function' ? planTimeOf(p.uid, day.date, p.time, p.plc_date) : p.time;
           const btns = [typeof planTimeBtnHtml === 'function' ? planTimeBtnHtml(p, day.date) : '',
             typeof klPlanLinkHtml === 'function' ? klPlanLinkHtml({ ...p, date: day.date }) : '',
             day.date === tKey && p.uid ? unitBtnHtml({ date: day.date, sport: p.sport, title: p.title, planUid: p.uid, start: time || null, min: p.min || null }) : ''].join('');
-          addUp(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, [p.min ? `${fmtHM(p.min / 60)} h` : '', 'geplant'].filter(Boolean).join(' · '),
-            `<div class="h-row-btns">${btns}</div>`, 'is-planned'));
+          addUp(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, [p.min ? `${fmtHM(p.min / 60)} h` : '', p.swim_set ? 'dein Set · aufklappen' : 'geplant'].filter(Boolean).join(' · '),
+            `<div class="h-row-btns">${btns}</div>`, 'is-planned', '', swimSetHtml(p.swim_set)));
         }
       }
     }

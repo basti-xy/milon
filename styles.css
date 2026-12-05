@@ -255,6 +255,12 @@ body.has-tabbar .page { padding-bottom: calc(96px + var(--safe-bottom)); }
 .h-row.is-done .h-row-title::after { content: " ✓"; color: var(--good); font-family: var(--sans); font-size: 14px; }
 .h-row .btn { flex: none; }
 .h-row-desc { margin: 6px 0 0; font-size: 12.5px; color: var(--text-2); white-space: pre-line; }
+/* eigenes Schwimm-Set (v70): Kopf Meter · Bahn · Equipment, dann Zeile für Zeile */
+.h-swimset { margin: 6px 0 0; font-size: 12.5px; color: var(--text-2); }
+.h-swimset-head { font-weight: 600; color: var(--sport-swim); margin-bottom: 4px; }
+.h-swimset ul { margin: 0; padding: 0; list-style: none; }
+.h-swimset li { padding: 2px 0; border-top: 1px dotted var(--line, rgba(0,0,0,.12)); }
+.h-swimset li:first-child { border-top: 0; }
 .h-row details summary { list-style: none; cursor: pointer; }
 .h-row details summary::-webkit-details-marker { display: none; }
 .h-empty { padding: 10px 14px 14px; border-top: 1px solid var(--hair); color: var(--text-2); font-size: 13.5px; }
@@ -656,6 +662,8 @@ body.has-tabbar .page { padding-bottom: calc(96px + var(--safe-bottom)); }
 .tw-chg { flex-basis: 100%; font-size: .8rem; font-weight: 600; }
 .tw-chg.c-moved, .tw-chg.c-changed { color: var(--race-text); }
 .tw-chg.c-new { color: var(--good); }
+.tw-chg.c-own { color: var(--sport-swim); }
+.tw-pre { white-space: pre-line; }
 .tw-chg.c-removed { color: var(--bad); }
 .tw-chg.tw-chg-inline { flex-basis: auto; margin-left: 4px; }
 .tw-removed-h { margin: 12px 0 4px; }
