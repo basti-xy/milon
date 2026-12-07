@@ -22,6 +22,24 @@ const FLUID_STEPS = [250, 500, 750];   // Getränk-Knöpfe in ml (Angabe des Nut
 const MIX_PATH = 'verpflegung.json';
 const MIX_KEY = 'milon.units.mix.v1';
 const GUT_OPTIONS = [['gut', 'gut'], ['grenzwertig', 'grenzwertig'], ['probleme', 'Probleme']];
+/* Gefühl (v71, Wunsch des Nutzers 07.12.2026): wie ging es dir – getrennt von der Anstrengung. 5 Stufen wie die Selbsteinschätzung
+   auf der Garmin-Uhr. Gefühl und Anstrengung sind mit der Bewertung von der Uhr vorbelegt (gestrichelt = Vorschlag, aus
+   daily.json/weekly.json → uhr, app-daten bewertung.py); gespeichert wird nur, was hier angetippt wird – sonst gilt die Uhr. */
+const FEEL_SCALE = [[1, 'sehr schwach'], [2, 'schwach'], [3, 'normal'], [4, 'stark'], [5, 'sehr stark']];
+/** Bewertung von der Uhr für eine Einheit ({feel, rpe}) aus daily.json bzw. weekly.json, sonst null. */
+function unitUhr(it) {
+  const id = it.activityId ? String(it.activityId) : null;
+  if (!id) return null;
+  for (const day of (typeof healthData === 'function' ? healthData()?.week?.days : null) || []) {
+    const x = (day.done || []).find((z) => String(z.id) === id);
+    if (x?.uhr) return x.uhr;
+  }
+  for (const w of (typeof trainingData === 'function' ? trainingData()?.weeks : null) || []) {
+    const u = (w.units || []).find((z) => String(z.id) === id);
+    if (u?.uhr) return u.uhr;
+  }
+  return null;
+}
 /* Art einer Einheit – muss zu training/einheit_arten.json im Daten-Repository passen (IDs nie ändern). */
 const UNIT_ARTEN = [['locker', 'Locker'], ['grundlage', 'Grundlage'], ['long', 'Long'], ['tempo', 'Tempo'], ['kraftausdauer', 'Kraftausdauer'],
   ['schwelle', 'Schwelle'], ['hit', 'HIT/VO2max'], ['sprints', 'Sprints'], ['technik', 'Technik'], ['test', 'Test'], ['wettkampf', 'Wettkampf'], ['frei', 'Frei/Spaß']];
@@ -212,7 +230,7 @@ function unitEntryFor(it) {
 const unitName = (it) => (unitEntryFor(it)?.name || '').trim() || it.title || '';
 /** Zeile „Was passiert ist“ unter dem Namen (nur Messwerte, kommt wöchentlich aus einheit_ist.py). */
 const unitIstHtml = (ist) => (ist ? `<div class="h-row-ist">${esc(ist)}</div>` : '');
-const unitHasData = (e) => !!e && (!!e.clothing || e.carbs_g != null || e.sodium_mg != null || e.fluid_ml != null || e.gut || (e.note || '').trim() || e.rpe != null || e.mess_rpe != null);
+const unitHasData = (e) => !!e && (!!e.clothing || e.carbs_g != null || e.sodium_mg != null || e.fluid_ml != null || e.gut || (e.note || '').trim() || e.rpe != null || e.feel != null || e.mess_rpe != null);
 // Mess-Intervall beim Schwimmen (v65, Wunsch des Nutzers 01.12.2026): ein im Schwimmplan markiertes Intervall ohne Pullbuoy und
 // Flossen, gezielt schnell – Länge und Gefühl genau dieses Intervalls. Daraus schätzt app-daten die Schwimm-Schwelle (CSS) ohne Test.
 const MESS_LENGTHS = [200, 300, 400];
@@ -256,8 +274,11 @@ function openUnitSheet(it) {
   const st = {
     carbs: old?.carbs_g ?? null, parts: Array.isArray(old?.carbs_parts) ? old.carbs_parts.slice() : [], manual: false,
     fluid: old?.fluid_ml ?? null, gut: old?.gut || null, note: old?.note || '', rpe: old?.rpe ?? null, sodium: old?.sodium_mg ?? null,
-    art: old?.art || it.art || null, messM: old?.mess_m ?? null, messRpe: old?.mess_rpe ?? null,
+    art: old?.art || it.art || null, messM: old?.mess_m ?? null, messRpe: old?.mess_rpe ?? null, feel: old?.feel ?? null,
   };
+  const uhr = unitUhr(it) || {};   // Vorschlag von der Uhr – zählt nur, solange hier nichts angetippt ist
+  const rpeDesc = () => (st.rpe ? rpeText(st.rpe) : uhr.rpe ? `${rpeText(uhr.rpe)} · von der Uhr` : rpeText(null));
+  const feelDesc = () => (st.feel ? (uhr.feel && uhr.feel !== st.feel ? `Auf der Uhr: ${FEEL_SCALE[uhr.feel - 1][1]}.` : '') : uhr.feel ? `Von der Uhr: ${FEEL_SCALE[uhr.feel - 1][1]} – antippen zum Ändern.` : 'Wie ging es dir – unabhängig davon, wie hart es war?');
   const nameStart = old?.name || it.title || '';   // Vorbelegung – gespeichert wird nur eine Änderung
   const sportName = (typeof SPORT_NAME !== 'undefined' && SPORT_NAME[it.sport]) || 'Einheit';
   const mix = getMix();
@@ -301,11 +322,15 @@ function openUnitSheet(it) {
       <fieldset class="u-field"><legend class="k">Wie lief’s?</legend>
         <textarea id="u-note" rows="3" maxlength="2000" placeholder="Gefühl, Beine, Bauch, Wetter …">${esc(st.note)}</textarea>
       </fieldset>
+      <fieldset class="u-field"><legend class="k">Gefühl <span class="muted">(optional)</span></legend>
+        <div class="seg u-seg u-feel" role="radiogroup">${FEEL_SCALE.map(([n, l]) => `<button type="button" role="radio" data-u-feel="${n}" class="${st.feel === n ? 'is-on' : (!st.feel && uhr.feel === n ? 'is-sugg' : '')}" aria-checked="${st.feel === n}">${l}</button>`).join('')}</div>
+        <p class="u-rpe-hint muted u-feel-desc" aria-live="polite">${esc(feelDesc())}</p>
+      </fieldset>
       <fieldset class="u-field"><legend class="k">Belastungsempfinden <span class="muted">(optional)</span></legend>
         <p class="u-rpe-hint muted">Ganze Einheit bewerten, nicht den härtesten Moment.</p>
-        <div class="u-rpe" role="radiogroup">${Array.from({ length: 10 }, (_, i) => i + 1).map((n) => `<button type="button" role="radio" data-u-rpe="${n}" class="${st.rpe === n ? 'is-on' : ''}" aria-checked="${st.rpe === n}" aria-label="${n} – ${RPE_SCALE[n][0]}">${n}</button>`).join('')}</div>
+        <div class="u-rpe" role="radiogroup">${Array.from({ length: 10 }, (_, i) => i + 1).map((n) => `<button type="button" role="radio" data-u-rpe="${n}" class="${st.rpe === n ? 'is-on' : (!st.rpe && uhr.rpe === n ? 'is-sugg' : '')}" aria-checked="${st.rpe === n}" aria-label="${n} – ${RPE_SCALE[n][0]}">${n}</button>`).join('')}</div>
         <div class="u-rpe-marks" aria-hidden="true">${Object.entries(RPE_MARKS).map(([n, w]) => `<span style="grid-column:${n}" class="m${n}">${w}</span>`).join('')}</div>
-        <p class="u-rpe-desc ${st.rpe ? '' : 'muted'}" aria-live="polite">${esc(rpeText(st.rpe))}</p>
+        <p class="u-rpe-desc ${st.rpe ? '' : 'muted'}" aria-live="polite">${esc(rpeDesc())}</p>
       </fieldset>
       ${it.sport === 'swim' ? `<fieldset class="u-field"><legend class="k">Mess-Intervall <span class="muted">(nur wenn im Plan markiert)</span></legend>
         <p class="u-rpe-hint muted">Ohne Pullbuoy und Flossen, gezielt schnell. Nur dieses eine Intervall bewerten, nicht die ganze Einheit.</p>
@@ -383,10 +408,17 @@ function openUnitSheet(it) {
     if (t.dataset.uRpe) {
       const n = Number(t.dataset.uRpe);
       st.rpe = st.rpe === n ? null : n;
-      root.querySelectorAll('[data-u-rpe]').forEach((b) => { const on = Number(b.dataset.uRpe) === st.rpe; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', String(on)); });
+      root.querySelectorAll('[data-u-rpe]').forEach((b) => { const v = Number(b.dataset.uRpe); const on = v === st.rpe; b.classList.toggle('is-on', on); b.classList.toggle('is-sugg', !st.rpe && uhr.rpe === v); b.setAttribute('aria-checked', String(on)); });
       const d = root.querySelector('.u-rpe-desc');
-      d.textContent = rpeText(st.rpe);
+      d.textContent = rpeDesc();
       d.classList.toggle('muted', !st.rpe);
+      return;
+    }
+    if (t.dataset.uFeel) {
+      const n = Number(t.dataset.uFeel);
+      st.feel = st.feel === n ? null : n;
+      root.querySelectorAll('[data-u-feel]').forEach((b) => { const v = Number(b.dataset.uFeel); const on = v === st.feel; b.classList.toggle('is-on', on); b.classList.toggle('is-sugg', !st.feel && uhr.feel === v); b.setAttribute('aria-checked', String(on)); });
+      root.querySelector('.u-feel-desc').textContent = feelDesc();
       return;
     }
     if (t.dataset.uMessM) {
@@ -425,7 +457,7 @@ function openUnitSheet(it) {
       id: old?.id || unitIds(it)[0], date: it.date, sport: it.sport, title: it.title || '',
       activityId: it.activityId ? String(it.activityId) : (old?.activityId || null), planUid: it.planUid || old?.planUid || null,
       carbs_g: st.carbs, carbs_parts: st.parts, sodium_mg: st.sodium, fluid_ml: st.fluid,
-      clothing: kl ? kl.value() : (old?.clothing ?? null), gut: st.gut, note: st.note.trim(), rpe: st.rpe,
+      clothing: kl ? kl.value() : (old?.clothing ?? null), gut: st.gut, note: st.note.trim(), rpe: st.rpe, feel: st.feel,
       gear: typeof arSectionValue === 'function' ? arSectionValue(root, old) : (old?.gear ?? null),   // ausruestung.js: nur Abweichungen
       name, art,
       createdAt: old?.createdAt || now, updatedAt: now,

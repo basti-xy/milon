@@ -979,6 +979,10 @@ body.has-tabbar .page { padding-bottom: calc(96px + var(--safe-bottom)); }
 .u-rpe { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
 .u-rpe button { min-height: 40px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 0; }
 .u-rpe button.is-on, .u-seg button.is-on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+/* Vorschlag von der Uhr (v71): gestrichelt, antippen = übernehmen */
+.u-rpe button.is-sugg { border-style: dashed; border-color: var(--text-2); color: var(--text); }
+.u-seg button.is-sugg { outline: 1.5px dashed var(--text-2); outline-offset: -3px; border-radius: 999px; color: var(--text); }
+.u-feel button { font-size: 12.5px; line-height: 1.15; padding: 4px 2px; white-space: normal; }
 .q-splits { display: flex; flex-direction: column; width: 100%; border-radius: 16px; margin: 10px 0; }
 .q-splits button { border-radius: 12px; text-align: left; padding: 0 14px; }
 .q-row { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
