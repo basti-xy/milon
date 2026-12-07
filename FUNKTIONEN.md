@@ -36,6 +36,8 @@ Bei jedem größeren Umbau vorher durchgehen und am Ende abhaken. Stand: v35 (Gy
 - [x] ✓ Jahre & Statistik (#/statistik, Kachel im Training-Tab, v37): Kilometer · Stunden · Einheiten · TSS · Schlaf · Gewicht,
   Sportart wählbar, Zeitraum 1 Monat / 12 Wochen / 6 Monate / 1 Jahr / 2 Jahre / Alles (automatisch nach Tag/Woche/Monat gruppiert),
   Balken antippen = Wert; Jahresvergleich aufsummiert; Jahresübersicht je Jahr (Summen, Monate, Höhepunkte, Wettkämpfe, Bestwerte)
+  - v72: Aufklapper „Wie die Stunden gezählt werden“ unter dem Diagramm; Text kommt aus `stats.json → zeit_info` (Daten-Repository,
+    damit aktuelle Werte wie die Pause pro 100 m beim Schwimmen dort an einer Stelle stehen)
 
 ## Heute (neu)
 - [x] ✓ Kopf mit KW · Planwoche · Phase, Datum, „Daten von …“ (iPad)
