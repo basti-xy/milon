@@ -470,6 +470,9 @@ body.has-tabbar .page { padding-bottom: calc(96px + var(--safe-bottom)); }
 .benefit summary::-webkit-details-marker { display: none; }
 .benefit summary::before { content: "+"; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line); font-size: .8rem; }
 .benefit[open] summary::before { content: "−"; }
+.st-info { margin: 4px 2px 10px; }
+.st-info ul { margin: 4px 0 0; padding-left: 18px; color: var(--text-2); }
+.st-info li + li { margin-top: 4px; }
 .benefit p { margin: 6px 0 0; }
 .ex-img { display: block; max-width: 100%; border-radius: 10px; margin-top: 8px; }
 .start-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 12px 16px calc(12px + var(--safe-bottom)); background: var(--paper); border-top: 1px solid var(--line); }

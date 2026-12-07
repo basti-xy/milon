@@ -233,6 +233,10 @@ function renderStatistik() {
       </div>
       ${m.sports && sports.length > 1 && m.agg === 'sum' ? `<ul class="kd-list" style="margin-top:10px">${total.map((x) => `<li><span>${esc(ST_SPORT_LABEL[x.s])}</span><span>${stFmt(x.v, m.dec)}${m.unit ? ` ${m.unit}` : ''}</span></li>`).join('')}</ul>` : ''}
     </section>
+    ${Array.isArray(d.zeit_info) && d.zeit_info.length ? `<details class="benefit st-info">
+      <summary>Wie die Stunden gezählt werden</summary>
+      <ul class="small">${d.zeit_info.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+    </details>` : ''}
     ${cum && cum.svg ? `<h2 class="section-title">Jahresvergleich</h2>
     <section class="tile ld-detail">
       <div class="ld-legend"><span><i class="st-key st-key-cur"></i>${new Date().getFullYear()}</span><span><i class="st-key st-key-old"></i>Vorjahre</span><span class="muted">${esc(m.label)}${stSport !== 'all' && m.sports ? ` · ${esc(ST_SPORT_LABEL[stSport])}` : ''}, aufsummiert</span></div>
