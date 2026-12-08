@@ -59,7 +59,7 @@ Tagesdaten-Zwischenspeicher: `milon.health.cache.v1` (daily.json), `milon.health
 
 | Datei | von Hand | App schreibt | Inhalt |
 |---|---|---|---|
-| `dehn-routines.json` | ✓ | | Dehn-Routinen, Zyklus, Rollen |
+| `dehn-routines.json` | ✓ | | Dehn-Routinen, Zyklus, Rollen; Rhythmus-Wechsel über `rotation.since` + `sinceIdx` mit dem alten Rhythmus in `rotation.previous` (seit v73: Vergangenheit, Streak und Kalender bleiben unverändert) |
 | `dehn.json` | | ✓ | Dehn-Verlauf (Sync + Merge, Löschmarkierungen) |
 | `dehn-audio/` | Generator | | Sprachansagen als WAV-Bausteine plus `index.json` (Text → Datei) |
 | `gym-plans.json` | ✓ | | Gym-Pläne: Splits mit Übungen (`id`, `block`, `sets`, `reps` = Wiederholungsziel, `repsWhy`, `kg`, `stepKg` …) und `settings.weeklyTarget` |

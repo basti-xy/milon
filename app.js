@@ -197,7 +197,17 @@ function saveSetting(key, value) {
    ========================================================================= */
 const routineById = (id) => DATA.routines.find((r) => r.id === id) || null;
 const cycleList = () => (Array.isArray(DATA.rotation?.cycle) ? DATA.rotation.cycle : []);
-const isCycleRoutine = (id) => id !== 'pause' && cycleList().includes(id);
+/**
+ * Rhythmus-Wechsel: `rotation.since` (Tag, ab dem `cycle` gilt) + `sinceIdx` (Position im Zyklus an diesem Tag);
+ * davor gilt `rotation.previous` (gleicher Aufbau, beliebig verschachtelt). Der älteste Rhythmus ohne `since`
+ * ist an der ersten Einheit überhaupt verankert. So bleiben Streak und Kalender der Vergangenheit unverändert.
+ */
+function rotationChain() {
+  const out = [];
+  for (let r = DATA.rotation; r && Array.isArray(r.cycle) && r.cycle.length; r = r.previous) out.push(r);
+  return out;
+}
+const isCycleRoutine = (id) => id !== 'pause' && rotationChain().some((r) => r.cycle.includes(id));
 const shortName = (r) => (r ? r.name.replace(/\s*\(.*\)\s*$/, '') : '');
 const planName = (id) => (id === 'pause' ? 'Pause' : shortName(routineById(id)) || id);
 const planLetter = (id) => (id === 'pause' ? 'P' : (shortName(routineById(id)) || id || '?')[0].toUpperCase());
@@ -528,19 +538,25 @@ function computeStreak(history, now = new Date()) {
   // Anker: erste Einheit überhaupt – ab da steht für jeden Kalendertag fest, was dran ist
   result.startKey = entries[0].date;
   const start = parseDay(result.startKey);
-  const startIdx = Math.max(0, cyc.indexOf(entries[0].routineId));
-  const idxOn = (k) => {
-    const n = Math.round((parseDay(k) - start) / 86400000); // Sommer-/Winterzeit: runden
-    return (((startIdx + n) % cyc.length) + cyc.length) % cyc.length;
+  const daysBetween = (a, b) => Math.round((parseDay(b) - parseDay(a)) / 86400000); // Sommer-/Winterzeit: runden
+  const mod = (n, m) => ((n % m) + m) % m;
+  const chain = rotationChain();
+  const oldest = chain[chain.length - 1];
+  const startIdx = Math.max(0, oldest.cycle.indexOf(entries[0].routineId));
+  result.planOn = (k) => {
+    for (const r of chain) {
+      if (r.since && k >= r.since) return r.cycle[mod((Number(r.sinceIdx) || 0) + daysBetween(r.since, k), r.cycle.length)];
+      if (!r.since) return r.cycle[mod(startIdx + daysBetween(result.startKey, k), r.cycle.length)];
+    }
+    return oldest.cycle[mod(startIdx + daysBetween(result.startKey, k), oldest.cycle.length)];
   };
-  result.planOn = (k) => cyc[idxOn(k)];
 
   // 1. Status jedes Tages (Nachholen am Folgetag berücksichtigen)
   const status = new Map();
   let owed = null; // { key, routine } – gestern fällig, noch nicht erledigt
   for (let d = start; dayKey(d) <= tKey; d = addDays(d, 1)) {
     const k = dayKey(d);
-    const plan = cyc[idxOn(k)];
+    const plan = result.planOn(k);
     const done = [...(result.doneByDay.get(k) || [])];
     if (owed) {
       const i = done.indexOf(owed.routine);
@@ -573,8 +589,8 @@ function computeStreak(history, now = new Date()) {
   result.days = status;
   Object.assign(result, {
     current, best,
-    expectedToday: cyc[idxOn(tKey)],
-    nextIdx: idxOn(dayKey(addDays(now, 1))),
+    expectedToday: result.planOn(tKey),
+    nextPlan: result.planOn(dayKey(addDays(now, 1))),
     doneToday: todayList ? todayList[todayList.length - 1] : null,
     // Pausentag mit nachgeholter Einheit gilt als erledigt
     todayStatus: status.get(tKey) === 'pause' && result.madeUpToday ? 'done' : status.get(tKey) || 'open',
@@ -582,7 +598,7 @@ function computeStreak(history, now = new Date()) {
   });
   return result;
 }
-const nextExpected = (s) => cycleList()[s.nextIdx] ?? null;
+const nextExpected = (s) => s.nextPlan ?? cycleList()[s.nextIdx] ?? null;
 
 /** Wochen-Streak: Kalenderwochen in Folge mit mind. einer Einheit der Wochen-Routine. */
 function computeWeekly(history, now = new Date()) {
