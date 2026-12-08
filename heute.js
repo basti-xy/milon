@@ -288,6 +288,7 @@ function renderHeute() {
       <div class="h-col h-col-a">
         ${assessHtml(d)}
         ${todoHtml(d, s, a, now)}
+        ${typeof abendCardHtml === 'function' ? abendCardHtml(now) : ''}
         ${loadTileHtml()}
         ${racesHtml(d, now)}
       </div>
@@ -299,6 +300,7 @@ function renderHeute() {
     </div>
     ${backupReminderHtml(hist, now)}
   </div>`;
+  if (typeof abendMaybePopup === 'function') abendMaybePopup();   // abend.js: einmal am Tag nach gestern Abend fragen
 }
 
 /* ---------- Einschätzung + letzte Woche ---------- */

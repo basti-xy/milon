@@ -403,6 +403,8 @@ async function runSync() {
     // Einheit erfassen (einheit.js) – eigene Datei einheiten.json
     let unitsChanged = false;
     try { unitsChanged = typeof syncUnitLog === 'function' ? await syncUnitLog() : false; } catch { sync.again = true; }
+    // Abend & Schlaf (abend.js) – eigene Datei abend.json
+    try { if (typeof syncAbend === 'function' && await syncAbend()) unitsChanged = true; } catch { sync.again = true; }
     saveMeta({ lastSyncAt: new Date().toISOString() });
     setSyncStatus('ok', '');
     if (snapshotKey(merged) !== before || gymChanged || sharedChanged || unitsChanged) refreshAfterSync();
@@ -1122,7 +1124,7 @@ function rerenderCurrent() {
   if (run || modalOpen() || !DATA) return;
   const { name: n, arg } = currentRoute();
   // Unterseiten mit Eingaben (Gym erfassen) nicht neu zeichnen, sonst gingen Eingaben verloren
-  if ((isMainTab(n) && !arg) || n === 'settings' || n === 'auswertung' || n === 'koerper' || n === 'belastung' || n === 'statistik' || n === 'woche' || n === 'ausruestung') route({ keepScroll: true });
+  if ((isMainTab(n) && !arg) || n === 'settings' || n === 'auswertung' || n === 'koerper' || n === 'belastung' || n === 'statistik' || n === 'woche' || n === 'ausruestung' || n === 'abend') route({ keepScroll: true });
 }
 
 function route({ keepScroll = false } = {}) {
@@ -1190,6 +1192,9 @@ function route({ keepScroll = false } = {}) {
       return;
     case 'ausruestung':
       renderAusruestung(r.arg); // ausruestung.js
+      return;
+    case 'abend':
+      renderAbend(); // abend.js
       return;
     case 'werte':
       renderWerte();
@@ -2021,6 +2026,7 @@ app.addEventListener('click', async (e) => {
   if (act.startsWith('push-')) { handlePushAction(act); return; } // push.js
   if (act.startsWith('st-')) { handleStatsAction(act, el); return; } // statistik.js
   if (act.startsWith('u-')) { handleUnitAction(act, el); return; } // einheit.js
+  if (act.startsWith('ab-')) { handleAbendAction(act, el); return; } // abend.js
   if (act.startsWith('ar-')) { handleArAction(act, el); return; } // ausruestung.js
   if (act === 'set-gymday') {
     const day = Number(el.dataset.day);

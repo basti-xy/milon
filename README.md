@@ -45,6 +45,7 @@ Sportarten als Punkte mit Symbol (gefüllt = erledigt, Ring = offen). Beim Erfas
 | `heute.js` | Heute, Auswertung, Körper-Details, Training (Kalender, Streaks) – liest `health/daily.json` und `health/history.json` |
 | `gym.js` | Gym: Pläne, Protokoll mit Sync, Erfassen, Progression, Gym-Streak |
 | `werte.js` | Werte |
+| `abend.js` | Abend & Schlaf: Karte „Abend“ auf Heute, Fenster zum Eintragen (auch einmal am Tag beim ersten Öffnen), Seite `#/abend` mit Verlauf und Auswertung |
 | `push.js` | Push-Mitteilungen (Anmeldung in `push/abos.json` des Daten-Repos) und Zahl am App-Icon (offene Gym- und Dehn-Einheiten) |
 | `sync.js` | `GHSync`: Lesen/Schreiben einer Datei im Daten-Repository mit Konflikt-Wiederholung |
 | `sw.js` | Service Worker (Network-first, offline aus dem Cache; zeigt Push-Mitteilungen und setzt die Zahl am Icon) |
@@ -64,6 +65,8 @@ Tagesdaten-Zwischenspeicher: `milon.health.cache.v1` (daily.json), `milon.health
 | `dehn-audio/` | Generator | | Sprachansagen als WAV-Bausteine plus `index.json` (Text → Datei) |
 | `gym-plans.json` | ✓ | | Gym-Pläne: Splits mit Übungen (`id`, `block`, `sets`, `reps` = Wiederholungsziel, `repsWhy`, `kg`, `stepKg` …) und `settings.weeklyTarget` |
 | `gym.json` | | ✓ | Gym-Protokoll (Merge pro Einheit: neueste Bearbeitung gewinnt, Löschmarkierungen). Sätze mit `at` (Uhrzeit des Abhakens); ausgesetzte Einheiten mit `skipped: true` und `reason`; „ohne Sätze“ abgehakt: `quick: true` mit `durationMin`/`note`; Übungen außerhalb des Splits mit ihrer Plan-ID oder `eigen-<name>` |
+| `abend.json` | | ✓ | Abend & Schlaf: ein Eintrag je Abend (`id` = `date`, `screen`, `shortform`, `sweets_late`; nur wenn gesetzt: `symptoms`, `injury`, `window_open`, `alcohol`, `caffeine`, `late_meal`, `nap`, `other`; neuestes `updatedAt` gewinnt, Löschmarkierungen). Fehlende Felder = nein; Abend ohne Eintrag = keine Angabe |
+| `health/abend.json` | GitHub Action | | Auswertung Abend ↔ Nacht danach (`training/abend.py`) – App liest nur |
 | `training/weekly.json` | Auswertung | | Trainingswoche (Stunden, Erkenntnisse, Sportarten, Erholung) und `next` = Vorschau auf die nächste Woche aus dem Trainingsplan (Einheiten pro Tag, Abweichungen vom Original) – App liest nur |
 | `health/daily.json`, `health/history.json` | GitHub Action | | Tagesdaten für *Heute*: Einschätzung, 8 Kacheln, Woche, Wettkämpfe; Verläufe der letzten 400 Tage. Aufbau im README des Daten-Repositorys – App liest nur |
 | `training/values.json` | ✓ | | Werte: `groups[].items[]` mit `unit`, `kind` (`number`/`pace`/`time`), `better`, `entries[]` (`date`, optional `event` = Wettkampf/Einheit und `note`); Gruppe mit `pr: true` = Bestwerte (Verbesserung statt Trendpfeil). Linie mit echten Werten, waagerecht nach Datum |
