@@ -1,7 +1,7 @@
 'use strict';
 
 /* =========================================================================
-   Milon – Abend & Schlaf (Wunsch des Nutzers 08.12.2026, v75; v76: Uhrzeit Short Form, Menge Süßes)
+   Milon – Abend & Schlaf (Wunsch des Nutzers 08.12.2026, v75; v76: Uhrzeit Short Form, Menge Süßes; v77: „bis kurz vors Schlafen“)
    Pro Abend kurz festhalten, was den Schlaf beeinflussen könnte; das Daten-Repository wertet es gegen die Nacht danach aus
    (training/abend.py → health/abend.json). So wenig Antippen wie möglich:
    - Immer sichtbar: letzter Bildschirm (Schnellknöpfe), Short Form Content ja/nein + bis wann, spät noch Süßes (nein/wenig/mittel/viel).
@@ -19,6 +19,8 @@ const ABEND_RESULT_PATH = 'health/abend.json';
 const ABEND_KEYS = { entries: 'milon.abend.entries.v1', deleted: 'milon.abend.deleted.v1', result: 'milon.abend.result.v1', popup: 'milon.abend.popup.v1' };
 const ABEND_EVENING_H = 18;   // ab dieser Stunde gehört die Karte zum heutigen Abend
 const ABEND_SCREEN = ['21:30', '22:00', '22:30', '23:00', '23:30'];
+const ABEND_TO_SLEEP = 'schlaf';   // v77: „bis kurz vors Schlafen“ – die Auswertung nimmt dafür die Einschlafzeit von Garmin
+const abendTimeText = (t) => (t === ABEND_TO_SLEEP ? 'kurz vorm Schlafen' : t);
 const ABEND_SYMPTOMS = [['schnupfen', 'Schnupfen'], ['husten', 'Husten'], ['halsweh', 'Halsweh'], ['fieber', 'Fieber'],
   ['kopfschmerzen', 'Kopfschmerzen'], ['migraene', 'Migräne'], ['magen', 'Magen-Darm'], ['verletzung', 'Verletzung']];
 const ABEND_ALCOHOL = [[1, '1 Getränk'], [2, '2 Getränke'], [3, '3 oder mehr']];
@@ -70,8 +72,8 @@ const abendDayName = (date, now = new Date()) => (date === dayKey(now) ? 'Heute 
 function abendSummary(e) {
   if (!e) return '';
   const p = [];
-  if (e.screen) p.push(`Bildschirm bis ${e.screen}`);
-  if (e.shortform === true) p.push(`Short Form${e.shortform_time ? ` bis ${e.shortform_time}` : ''}`); else if (e.shortform === false) p.push('kein Short Form');
+  if (e.screen) p.push(`Bildschirm bis ${abendTimeText(e.screen)}`);
+  if (e.shortform === true) p.push(`Short Form${e.shortform_time ? ` bis ${abendTimeText(e.shortform_time)}` : ''}`); else if (e.shortform === false) p.push('kein Short Form');
   if (typeof e.sweets_late === 'string') p.push(`spät Süßes: ${e.sweets_late}`); else if (e.sweets_late === true) p.push('spät Süßes'); else if (e.sweets_late === false) p.push('nichts Süßes');
   const sym = (e.symptoms || []).map((s) => ABEND_SYMPTOMS.find((x) => x[0] === s)?.[1] || s);
   if (sym.length) p.push(sym.join(', ') + (e.injury ? ` (${e.injury})` : ''));
@@ -145,8 +147,8 @@ function openAbendSheet(date, { popup = false } = {}) {
   const special = () => st.sym.size || st.window || st.alcohol || st.caffeine || st.meal || st.nap || st.injury;
   const yn = (key, val) => `<div class="seg u-seg" role="radiogroup">${[[true, 'ja'], [false, 'nein']].map(([v, l]) => `<button type="button" role="radio" data-ab-yn="${key}" data-v="${v}" class="${val === v ? 'is-on' : ''}" aria-checked="${val === v}">${l}</button>`).join('')}</div>`;
   const chip = (attr, v, label, on, extra = '') => `<button type="button" class="u-chip ${on ? 'is-on' : ''} ${extra}" ${attr}="${esc(String(v))}" aria-pressed="${on}">${esc(label)}</button>`;
-  const otherTime = st.screen && !ABEND_SCREEN.includes(st.screen);
-  const sfOther = st.sfTime && !ABEND_SCREEN.includes(st.sfTime);
+  const otherTime = st.screen && !ABEND_SCREEN.includes(st.screen) && st.screen !== ABEND_TO_SLEEP;
+  const sfOther = st.sfTime && !ABEND_SCREEN.includes(st.sfTime) && st.sfTime !== ABEND_TO_SLEEP;
   const auto = abendAutoText(date);
   modalRoot.innerHTML = `<div class="modal-backdrop u-backdrop">
     <form class="modal u-sheet ab-sheet" role="dialog" aria-modal="true" aria-labelledby="ab-title" novalidate>
@@ -154,12 +156,12 @@ function openAbendSheet(date, { popup = false } = {}) {
         <button type="button" class="icon-btn sm" data-ab-close aria-label="Schließen">×</button></div>
       ${popup ? '<p class="small muted">Kurz für die Schlaf-Auswertung – „Später“ schließt, die Karte bleibt auf Heute.</p>' : ''}
       <fieldset class="u-field"><legend class="k">Letzter Bildschirm</legend>
-        <div class="u-chips">${ABEND_SCREEN.map((t) => chip('data-ab-screen', t, t, st.screen === t)).join('')}${chip('data-ab-screen', 'andere', 'andere Zeit', otherTime)}</div>
+        <div class="u-chips">${ABEND_SCREEN.map((t) => chip('data-ab-screen', t, t, st.screen === t)).join('')}${chip('data-ab-screen', ABEND_TO_SLEEP, 'bis kurz vors Schlafen', st.screen === ABEND_TO_SLEEP)}${chip('data-ab-screen', 'andere', 'andere Zeit', otherTime)}</div>
         <div class="u-inrow" ${otherTime ? '' : 'hidden'} id="ab-screen-row"><input id="ab-screen" type="time" step="300" value="${esc(otherTime ? st.screen : '')}" aria-label="Uhrzeit letzter Bildschirm"></div>
       </fieldset>
       <fieldset class="u-field"><legend class="k">Short Form Content vor dem Schlafen</legend>${yn('shortform', st.shortform)}
         <div class="ab-sf" ${st.shortform ? '' : 'hidden'}><p class="small muted">Bis wann?</p>
-          <div class="u-chips">${ABEND_SCREEN.map((t) => chip('data-ab-sf', t, t, st.sfTime === t)).join('')}${chip('data-ab-sf', 'andere', 'andere Zeit', sfOther)}</div>
+          <div class="u-chips">${ABEND_SCREEN.map((t) => chip('data-ab-sf', t, t, st.sfTime === t)).join('')}${chip('data-ab-sf', ABEND_TO_SLEEP, 'bis kurz vors Schlafen', st.sfTime === ABEND_TO_SLEEP)}${chip('data-ab-sf', 'andere', 'andere Zeit', sfOther)}</div>
           <div class="u-inrow" ${sfOther ? '' : 'hidden'} id="ab-sf-row"><input id="ab-sf" type="time" step="300" value="${esc(sfOther ? st.sfTime : '')}" aria-label="Uhrzeit Short Form Content"></div></div>
       </fieldset>
       <fieldset class="u-field"><legend class="k">Spät noch Süßes</legend>
@@ -274,8 +276,8 @@ function openAbendSheet(date, { popup = false } = {}) {
   });
   root.querySelector('form').addEventListener('submit', (e) => {
     e.preventDefault();
-    if (st.screen && !/^\d{2}:\d{2}$/.test(st.screen)) { toast('Bildschirm: bitte eine Uhrzeit wählen.'); return; }
-    if (st.sfTime && !/^\d{2}:\d{2}$/.test(st.sfTime)) { toast('Short Form: bitte eine Uhrzeit wählen.'); return; }
+    if (st.screen && st.screen !== ABEND_TO_SLEEP && !/^\d{2}:\d{2}$/.test(st.screen)) { toast('Bildschirm: bitte eine Uhrzeit wählen.'); return; }
+    if (st.sfTime && st.sfTime !== ABEND_TO_SLEEP && !/^\d{2}:\d{2}$/.test(st.sfTime)) { toast('Short Form: bitte eine Uhrzeit wählen.'); return; }
     const now = new Date().toISOString();
     const sym = ABEND_SYMPTOMS.map(([v]) => v).filter((v) => st.sym.has(v));
     // Nur Gesetztes speichern – fehlende Felder bedeuten nein/gesund/zu
