@@ -1205,3 +1205,5 @@ button.ar-old-row { width: 100%; background: transparent; border-left: 0; border
 .ab-metrics li.is-good > span:nth-child(2) { color: var(--good); font-weight: 600; }
 .ab-metrics li.is-bad > span:nth-child(2) { color: var(--bad); font-weight: 600; }
 .page-abend .section-title { margin-top: 18px; }
+.ab-sf { display: grid; gap: 6px; } .ab-sf p { margin: 0; }
+.ab-cut { margin: 10px 0 0; }

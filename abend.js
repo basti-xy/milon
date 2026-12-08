@@ -1,10 +1,10 @@
 'use strict';
 
 /* =========================================================================
-   Milon – Abend & Schlaf (Wunsch des Nutzers 08.12.2026, v75)
+   Milon – Abend & Schlaf (Wunsch des Nutzers 08.12.2026, v75; v76: Uhrzeit Short Form, Menge Süßes)
    Pro Abend kurz festhalten, was den Schlaf beeinflussen könnte; das Daten-Repository wertet es gegen die Nacht danach aus
    (training/abend.py → health/abend.json). So wenig Antippen wie möglich:
-   - Immer sichtbar: letzter Bildschirm (Schnellknöpfe), Short Form Content vor dem Schlafen, spät noch Süßes.
+   - Immer sichtbar: letzter Bildschirm (Schnellknöpfe), Short Form Content ja/nein + bis wann, spät noch Süßes (nein/wenig/mittel/viel).
    - „Besonderes“ (eingeklappt): Beschwerden, Fenster offen, Alkohol, Koffein, spät gegessen, Nickerchen. Gesund, Fenster zu,
      kein Alkohol usw. muss man nie antippen – fehlt es in einem gespeicherten Eintrag, gilt „nein“.
    - Sonstiges als Text.
@@ -22,6 +22,7 @@ const ABEND_SCREEN = ['21:30', '22:00', '22:30', '23:00', '23:30'];
 const ABEND_SYMPTOMS = [['schnupfen', 'Schnupfen'], ['husten', 'Husten'], ['halsweh', 'Halsweh'], ['fieber', 'Fieber'],
   ['kopfschmerzen', 'Kopfschmerzen'], ['migraene', 'Migräne'], ['magen', 'Magen-Darm'], ['verletzung', 'Verletzung']];
 const ABEND_ALCOHOL = [[1, '1 Getränk'], [2, '2 Getränke'], [3, '3 oder mehr']];
+const ABEND_SWEETS = [[false, 'nein'], ['wenig', 'wenig'], ['mittel', 'mittel'], ['viel', 'viel']];   // v76: Menge statt ja/nein
 
 const abendEntries = () => { const s = store.get(ABEND_KEYS.entries, []); return Array.isArray(s) ? s.filter((x) => x && x.date) : []; };
 const abendDeleted = () => { const d = store.get(ABEND_KEYS.deleted, []); return Array.isArray(d) ? d : []; };
@@ -70,8 +71,8 @@ function abendSummary(e) {
   if (!e) return '';
   const p = [];
   if (e.screen) p.push(`Bildschirm bis ${e.screen}`);
-  if (e.shortform === true) p.push('Short Form'); else if (e.shortform === false) p.push('kein Short Form');
-  if (e.sweets_late === true) p.push('spät Süßes'); else if (e.sweets_late === false) p.push('nichts Süßes');
+  if (e.shortform === true) p.push(`Short Form${e.shortform_time ? ` bis ${e.shortform_time}` : ''}`); else if (e.shortform === false) p.push('kein Short Form');
+  if (typeof e.sweets_late === 'string') p.push(`spät Süßes: ${e.sweets_late}`); else if (e.sweets_late === true) p.push('spät Süßes'); else if (e.sweets_late === false) p.push('nichts Süßes');
   const sym = (e.symptoms || []).map((s) => ABEND_SYMPTOMS.find((x) => x[0] === s)?.[1] || s);
   if (sym.length) p.push(sym.join(', ') + (e.injury ? ` (${e.injury})` : ''));
   if (e.window_open) p.push('Fenster offen');
@@ -135,7 +136,7 @@ function openAbendSheet(date, { popup = false } = {}) {
   const prevDay = dayKey(new Date(parseDay(date).getTime() - DAY_MS / 2));   // Vortag (Sommerzeit-sicher)
   const prev = abendEntry(prevDay);
   const st = {
-    screen: old?.screen || null, shortform: old?.shortform ?? null, sweets: old?.sweets_late ?? null,
+    screen: old?.screen || null, shortform: old?.shortform ?? null, sfTime: old?.shortform_time || null, sweets: old?.sweets_late === true ? null : (old?.sweets_late ?? null),
     window: !!old?.window_open, alcohol: Number(old?.alcohol) || 0, caffeine: old?.caffeine || '', meal: !!old?.late_meal, nap: !!old?.nap,
     sym: new Set(old?.symptoms || []), injury: old?.injury || '', other: old?.other || '',
   };
@@ -145,6 +146,7 @@ function openAbendSheet(date, { popup = false } = {}) {
   const yn = (key, val) => `<div class="seg u-seg" role="radiogroup">${[[true, 'ja'], [false, 'nein']].map(([v, l]) => `<button type="button" role="radio" data-ab-yn="${key}" data-v="${v}" class="${val === v ? 'is-on' : ''}" aria-checked="${val === v}">${l}</button>`).join('')}</div>`;
   const chip = (attr, v, label, on, extra = '') => `<button type="button" class="u-chip ${on ? 'is-on' : ''} ${extra}" ${attr}="${esc(String(v))}" aria-pressed="${on}">${esc(label)}</button>`;
   const otherTime = st.screen && !ABEND_SCREEN.includes(st.screen);
+  const sfOther = st.sfTime && !ABEND_SCREEN.includes(st.sfTime);
   const auto = abendAutoText(date);
   modalRoot.innerHTML = `<div class="modal-backdrop u-backdrop">
     <form class="modal u-sheet ab-sheet" role="dialog" aria-modal="true" aria-labelledby="ab-title" novalidate>
@@ -155,8 +157,14 @@ function openAbendSheet(date, { popup = false } = {}) {
         <div class="u-chips">${ABEND_SCREEN.map((t) => chip('data-ab-screen', t, t, st.screen === t)).join('')}${chip('data-ab-screen', 'andere', 'andere Zeit', otherTime)}</div>
         <div class="u-inrow" ${otherTime ? '' : 'hidden'} id="ab-screen-row"><input id="ab-screen" type="time" step="300" value="${esc(otherTime ? st.screen : '')}" aria-label="Uhrzeit letzter Bildschirm"></div>
       </fieldset>
-      <fieldset class="u-field"><legend class="k">Short Form Content vor dem Schlafen</legend>${yn('shortform', st.shortform)}</fieldset>
-      <fieldset class="u-field"><legend class="k">Spät noch Süßes</legend>${yn('sweets', st.sweets)}</fieldset>
+      <fieldset class="u-field"><legend class="k">Short Form Content vor dem Schlafen</legend>${yn('shortform', st.shortform)}
+        <div class="ab-sf" ${st.shortform ? '' : 'hidden'}><p class="small muted">Bis wann?</p>
+          <div class="u-chips">${ABEND_SCREEN.map((t) => chip('data-ab-sf', t, t, st.sfTime === t)).join('')}${chip('data-ab-sf', 'andere', 'andere Zeit', sfOther)}</div>
+          <div class="u-inrow" ${sfOther ? '' : 'hidden'} id="ab-sf-row"><input id="ab-sf" type="time" step="300" value="${esc(sfOther ? st.sfTime : '')}" aria-label="Uhrzeit Short Form Content"></div></div>
+      </fieldset>
+      <fieldset class="u-field"><legend class="k">Spät noch Süßes</legend>
+        <div class="seg u-seg" role="radiogroup">${ABEND_SWEETS.map(([v, l]) => `<button type="button" role="radio" data-ab-sweets="${v}" class="${st.sweets === v ? 'is-on' : ''}" aria-checked="${st.sweets === v}">${l}</button>`).join('')}</div>
+      </fieldset>
       <details class="ab-special" ${special() || sugg.size ? 'open' : ''}>
         <summary class="k">Besonderes <span class="muted">(nur wenn etwas war)</span></summary>
         <div class="ab-special-body">
@@ -195,6 +203,7 @@ function openAbendSheet(date, { popup = false } = {}) {
   const setOn = (sel, fn) => root.querySelectorAll(sel).forEach((b) => { const on = fn(b); b.classList.toggle('is-on', on); b.setAttribute(b.getAttribute('role') === 'radio' ? 'aria-checked' : 'aria-pressed', String(on)); });
   $('ab-caffeine').addEventListener('input', (e) => { st.caffeine = e.target.value; root.querySelector('[data-ab-caf-clear]').hidden = !st.caffeine; });
   $('ab-screen').addEventListener('input', (e) => { st.screen = e.target.value || null; });
+  $('ab-sf').addEventListener('input', (e) => { st.sfTime = e.target.value || null; });
   $('ab-injury').addEventListener('input', (e) => { st.injury = e.target.value; });
   $('ab-other').addEventListener('input', (e) => { st.other = e.target.value; });
   root.addEventListener('click', async (e) => {
@@ -217,11 +226,30 @@ function openAbendSheet(date, { popup = false } = {}) {
       }
       return;
     }
-    if (d.abYn) {
+    if (d.abYn) {   // Short Form ja/nein
       const v = d.v === 'true';
-      const key = d.abYn === 'sweets' ? 'sweets' : 'shortform';
-      st[key] = st[key] === v ? null : v;
-      setOn(`[data-ab-yn="${d.abYn}"]`, (b) => (b.dataset.v === 'true') === st[key] && st[key] !== null);
+      st.shortform = st.shortform === v ? null : v;
+      setOn('[data-ab-yn="shortform"]', (b) => (b.dataset.v === 'true') === st.shortform && st.shortform !== null);
+      root.querySelector('.ab-sf').hidden = !st.shortform;
+      return;
+    }
+    if (d.abSf) {   // Uhrzeit Short Form
+      if (d.abSf === 'andere') {
+        $('ab-sf-row').hidden = false;
+        st.sfTime = $('ab-sf').value || null;
+        setOn('[data-ab-sf]', (b) => b.dataset.abSf === 'andere');
+        $('ab-sf').focus();
+      } else {
+        st.sfTime = st.sfTime === d.abSf ? null : d.abSf;
+        $('ab-sf-row').hidden = true;
+        setOn('[data-ab-sf]', (b) => b.dataset.abSf === st.sfTime);
+      }
+      return;
+    }
+    if (d.abSweets) {
+      const v = d.abSweets === 'false' ? false : d.abSweets;
+      st.sweets = st.sweets === v ? null : v;
+      setOn('[data-ab-sweets]', (b) => (b.dataset.abSweets === 'false' ? false : b.dataset.abSweets) === st.sweets);
       return;
     }
     if (d.abSym) {
@@ -247,10 +275,13 @@ function openAbendSheet(date, { popup = false } = {}) {
   root.querySelector('form').addEventListener('submit', (e) => {
     e.preventDefault();
     if (st.screen && !/^\d{2}:\d{2}$/.test(st.screen)) { toast('Bildschirm: bitte eine Uhrzeit wählen.'); return; }
+    if (st.sfTime && !/^\d{2}:\d{2}$/.test(st.sfTime)) { toast('Short Form: bitte eine Uhrzeit wählen.'); return; }
     const now = new Date().toISOString();
     const sym = ABEND_SYMPTOMS.map(([v]) => v).filter((v) => st.sym.has(v));
     // Nur Gesetztes speichern – fehlende Felder bedeuten nein/gesund/zu
     const entry = { id: old?.id || date, date, screen: st.screen, shortform: st.shortform, sweets_late: st.sweets };
+    if (st.shortform && st.sfTime) entry.shortform_time = st.sfTime;
+    if (old?.sweets_late === true && st.sweets === null) entry.sweets_late = true;   // alte Angabe ohne Menge behalten
     if (sym.length) entry.symptoms = sym;
     if (sym.includes('verletzung') && st.injury.trim()) entry.injury = st.injury.trim();
     if (st.window) entry.window_open = true;
@@ -273,22 +304,19 @@ function openAbendSheet(date, { popup = false } = {}) {
 }
 
 /* ---------- Seite #/abend: Verlauf (14 Abende) und Auswertung ---------- */
-function abendFmt(m) {
-  const x = m.diff;
-  const s = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±');
-  if (m.unit === 'h') { const f = (v) => `${s(v)}${Math.abs(Math.round(v * 60))}`; return { v: `${f(x)} min`, r: `${f(m.lo)} bis ${f(m.hi)}` }; }
-  const f = (v) => `${s(v)}${Math.abs(v).toLocaleString('de-DE', { maximumFractionDigits: 1, minimumFractionDigits: 1 })}`;
-  return { v: `${f(x)} ${m.unit === '1–5' || m.unit === '1–10' ? '' : m.unit}`.trim(), r: `${f(m.lo)} bis ${f(m.hi)}` };
+function abendLineHtml(m) {
+  return `<li class="${m.clear ? `is-${m.verdict === 'besser' ? 'good' : 'bad'}` : ''}">
+    <span>${esc(m.label)}${m.garmin ? ` ${gBadge('Schlafphasen von Garmin geschätzt')}` : ''}</span><span class="m">${esc(m.value)}</span><span class="m small muted">${esc(m.range)}</span></li>`;
 }
 function abendFactorHtml(f) {
-  const n = `${f.n_yes} mit · ${f.n_no} ohne`;
-  if (!f.ready) return `<div class="ab-f"><div class="ab-f-h"><span>${esc(f.label)}</span><span class="m small muted">${esc(n)}</span></div>
-    <div class="small muted">Noch zu wenig Nächte – ab je ${esc(String(store.get(ABEND_KEYS.result, {})?.min_n || 8))} mit und ohne.</div></div>`;
-  const ms = f.metrics || [];
-  return `<details class="ab-f"><summary><div class="ab-f-h"><span>${esc(f.label)}</span><span class="m small muted">${esc(n)}</span></div>
-    <div class="small ${ms.some((m) => m.clear) ? '' : 'muted'}">${esc(f.summary || '')}</div></summary>
-    <ul class="ab-metrics">${ms.map((m) => { const t = abendFmt(m); return `<li class="${m.clear ? `is-${m.verdict === 'besser' ? 'good' : 'bad'}` : ''}">
-      <span>${esc(m.label)}${m.garmin ? ` ${gBadge('Schlafphasen von Garmin geschätzt')}` : ''}</span><span class="m">${esc(t.v)}</span><span class="m small muted">${esc(t.r)}</span></li>`; }).join('')}</ul>
+  if (!f.ready) return `<div class="ab-f"><div class="ab-f-h"><span>${esc(f.label)}</span><span class="m small muted">${esc(f.n_text || '')}</span></div>
+    <div class="small muted">${esc(f.summary || 'Noch zu wenig Nächte.')}</div></div>`;
+  const ms = f.lines || [];
+  const good = ms.some((m) => m.clear) || f.cut;
+  return `<details class="ab-f"><summary><div class="ab-f-h"><span>${esc(f.label)}</span><span class="m small muted">${esc(f.n_text || '')}</span></div>
+    <div class="small ${good ? '' : 'muted'}">${esc(f.summary || '')}</div></summary>
+    <ul class="ab-metrics">${ms.map(abendLineHtml).join('')}</ul>
+    ${f.cut ? `<p class="small ab-cut">Klarste Grenze aus den Daten: <strong>${esc(f.cut.at)}</strong> (${esc(f.cut.n_text)}, strenge 99-%-Spanne)</p><ul class="ab-metrics">${abendLineHtml(f.cut.metric)}</ul>` : ''}
   </details>`;
 }
 function renderAbend() {
@@ -310,11 +338,12 @@ function renderAbend() {
     <section class="tile"><div class="h-todo-head"><span class="k">Letzte 14 Abende</span></div>${rows}</section>
     <h2 class="section-title">Auswertung</h2>
     ${res ? `<p class="small muted">${esc(`${res.n_entries} Abende eingetragen${res.first_entry ? ` seit ${dateShort(res.first_entry)}` : ''} · Stand ${new Date(res.updated).toLocaleDateString('de-DE')}`)}.
-      Verglichen wird die Nacht danach mit deinen übrigen Nächten: Abweichung vom eigenen Normalwert, Trainingslast des Tages herausgerechnet.
-      Grün/rot nur, wenn die 90-%-Spanne nicht über 0 geht. Zusammenhänge, keine Beweise.</p>
+      Verglichen wird die Nacht danach: Abweichung vom eigenen Normalwert, Trainingslast des Tages herausgerechnet. Keine vorher festgelegten
+      Grenzen – bei Uhrzeiten und Mengen zeigt die Auswertung den Effekt je Stunde bzw. Stufe und sucht die Grenze in den Daten.
+      Grün/rot nur, wenn die Spanne nicht über 0 geht. Zusammenhänge, keine Beweise.</p>
     <section class="tile ab-group"><div class="h-todo-head"><span class="k">Eingetragen</span></div>${grp('eingetragen')}</section>
     <section class="tile ab-group"><div class="h-todo-head"><span class="k">Sport am Abend (automatisch)</span></div>
-      <p class="small muted ab-pad">Endet weniger als ${esc(String(res.late_h || 3))} h vor dem Einschlafen. Zählt alle Nächte mit Garmin-Uhr, auch ohne Eintrag.</p>${grp('automatisch')}</section>`
+      <p class="small muted ab-pad">Abstand vom Ende der letzten Einheit bis zum Einschlafen. Zählt alle Nächte mit Garmin-Uhr, auch ohne Eintrag.</p>${grp('automatisch')}</section>`
     : '<p class="small muted">Die Auswertung erscheint nach dem nächsten Abruf der Tagesdaten.</p>'}
   </div>`;
 }
