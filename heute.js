@@ -348,7 +348,7 @@ function swimSetHtml(s) {
   const head = [s.meter ? `${fmtNum(s.meter, 0)} m` : '', s.bahn || '', eq].filter(Boolean).join(' · ');
   const lines = (s.set || '').split('\n').filter((l) => l.trim())
     .map((l) => `<li${/^(Hinweis|Regel)\b/i.test(l.trim()) ? ' class="muted"' : ''}>${esc(l.trim())}</li>`).join('');
-  return `<div class="h-swimset">${head ? `<div class="h-swimset-head">${esc(head)}</div>` : ''}<ul>${lines}</ul></div>`;
+  return `<div class="h-swimset">${head ? `<div class="h-swimset-head">${esc(head)}</div>` : ''}<ul>${lines}</ul>${typeof garminLinkHtml === 'function' ? `<div>${garminLinkHtml()}</div>` : ''}</div>`;
 }
 function todoHtml(d, s, a, now) {
   const tKey = dayKey(now);
@@ -854,6 +854,7 @@ function renderTraining() {
     ${typeof statsTileHtml === 'function' ? statsTileHtml() : ''}
     ${typeof klTileHtml === 'function' ? klTileHtml() : ''}
     ${typeof arTileHtml === 'function' ? arTileHtml() : ''}
+    ${typeof garminTileHtml === 'function' ? garminTileHtml() : ''}
     <div class="tr-cols">
       <div>
         <h2 class="section-title">Gym</h2>
