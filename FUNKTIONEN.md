@@ -83,6 +83,8 @@ Bei jedem größeren Umbau vorher durchgehen und am Ende abhaken. Stand: v35 (Gy
 
 ## Werte
 - [x] ✓ Gruppen, Verlauf als Linie, PR-Verbesserung, Trendpfeile (iPad 2 Spalten)
+- [x] ✓ Herkunft kurz (v82): unter dem Namen nur „Stand · Quelle“ ohne Dateinamen und doppeltes „Stand“, der ganze Text beim Antippen;
+  „Genutzte Schwellen“ in Belastung nennt eine gemeinsame Herkunft nur einmal
 - [x] ✓ Unter FTP, Schwellentempo und CSS grau die Schätzung aus dem Training (Spanne, Stand, ggf. Vorschlag), Tipp öffnet Belastung (v33)
 
 ## Einstellungen & Daten
