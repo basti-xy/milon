@@ -17,7 +17,7 @@ async function garminLoad() {
   }
   if (!garminBookmarklet) {
     try {
-      const src = await (await fetch('garmin-lesezeichen.js?v=78', { cache: 'no-store' })).text();
+      const src = await (await fetch('garmin-lesezeichen.js?v=79', { cache: 'no-store' })).text();
       garminBookmarklet = `javascript:${encodeURIComponent(src.replace(/^\/\*[\s\S]*?\*\/\s*/, '').replace(/\n\s+/g, '\n'))}`;
     } catch { /* offline */ }
   }
@@ -48,11 +48,12 @@ function renderGarmin() {
       ${topbar({ backHref: '#/training', title: 'Schwimm-Sets auf die Uhr' })}
       <section class="tile"><div class="h-todo-head"><span class="k">Sets ab heute</span>${data?.updated ? `<span class="small muted">Stand ${esc(new Date(data.updated).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }))}</span>` : ''}</div>
         ${rows || '<p class="small muted">Keine eigenen Schwimm-Sets ab heute.</p>'}
-        <div class="h-row-btns" style="margin-top:10px"><button class="btn" data-act="gc-copy" ${sets.length ? '' : 'disabled'}>Sets kopieren</button></div>
+        <div class="gc-pad gc-btns"><button class="btn" data-act="gc-copy" ${sets.length ? '' : 'disabled'}>Sets kopieren</button></div>
       </section>
       <section class="tile">
         <div class="h-todo-head"><span class="k">So geht’s</span></div>
-        <ol class="small" style="margin:6px 0 0;padding-left:20px">
+        <div class="gc-pad">
+        <ol class="small">
           <li>„Sets kopieren“ tippen.</li>
           <li>connect.garmin.com öffnen (angemeldet) und das Lesezeichen „Milon → Garmin“ antippen.</li>
           <li>Im Fenster „Aus Zwischenablage“ (oder einfügen), dann „Auf die Uhr“.</li>
@@ -60,16 +61,19 @@ function renderGarmin() {
         </ol>
         <p class="small muted">Geänderte Sets werden ersetzt, gestrichene gelöscht, unveränderte bleiben. Beine, Technik und Sculling sind Drill-Schritte:
           die Uhr zählt dort keine Bahnen, weiter per Rundentaste. Tempo steht als Hinweis am Schritt.</p>
+        </div>
       </section>
       <section class="tile">
         <div class="h-todo-head"><span class="k">Lesezeichen einrichten (einmal)</span></div>
+        <div class="gc-pad">
         <p class="small">iPad/iPhone (Safari): irgendeine Seite als Lesezeichen sichern, Namen „Milon → Garmin“, dann „Lesezeichen kopieren“ tippen und beim
           Bearbeiten die Adresse durch den kopierten Text ersetzen.</p>
-        <div class="h-row-btns"><button class="btn" data-act="gc-bm" ${garminBookmarklet ? '' : 'disabled'}>Lesezeichen kopieren</button></div>
-        <p class="small" style="margin-top:10px">Am PC (Chrome, Edge): diesen Link in die Lesezeichenleiste ziehen:
+        <div class="gc-btns"><button class="btn" data-act="gc-bm" ${garminBookmarklet ? '' : 'disabled'}>Lesezeichen kopieren</button></div>
+        <p class="small">Am PC (Chrome, Edge): diesen Link in die Lesezeichenleiste ziehen:
           ${garminBookmarklet ? `<a class="btn btn-sm" href="${esc(garminBookmarklet)}" onclick="return false">Milon → Garmin</a>` : '<span class="muted">lädt …</span>'}</p>
         <p class="small muted">Das Lesezeichen läuft nur auf connect.garmin.com in deinem angemeldeten Browser und spricht nur mit Garmin.
           Garmin hat dafür keine offizielle Schnittstelle: baut Garmin die Website um, kann es ausfallen.</p>
+        </div>
       </section>
     </div>`;
   };

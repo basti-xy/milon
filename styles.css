@@ -1207,3 +1207,13 @@ button.ar-old-row { width: 100%; background: transparent; border-left: 0; border
 .page-abend .section-title { margin-top: 18px; }
 .ab-sf { display: grid; gap: 6px; } .ab-sf p { margin: 0; }
 .ab-cut { margin: 10px 0 0; }
+
+/* ---------- Schwimm-Sets auf die Uhr (garmin.js, v78) ---------- */
+.page-garmin .tile { overflow: hidden; margin-bottom: 12px; }
+.gc-pad { padding: 0 14px 14px; }
+.gc-pad > :first-child { margin-top: 0; }
+.gc-pad ol { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 4px; }
+.gc-pad p { margin: 0 0 10px; }
+.gc-pad > :last-child { margin-bottom: 0; }
+.gc-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.gc-pad.gc-btns { padding-top: 10px; border-top: 1px solid var(--hair); margin: 0; }
