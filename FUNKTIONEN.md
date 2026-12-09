@@ -30,6 +30,8 @@ Bei jedem größeren Umbau vorher durchgehen und am Ende abhaken. Stand: v35 (Gy
 - [x] ✓ Schwarzes Layout (Mond-Knopf) beim Erfassen, im Player und auf den Abschluss-Seiten; Rest bleibt hell
 
 ## Training & Auswertung
+- [x] ✓ Schwimm-Sets auf die Garmin-Uhr (#/garmin, v78): Sets ab heute aus `health/garmin-schwimmen.json`, „Sets kopieren“, Lesezeichen
+  „Milon → Garmin“ (`garmin-lesezeichen.js`) zum Kopieren bzw. Ziehen; Kachel im Training-Tab, Link „Auf die Garmin-Uhr“ im aufgeklappten Set
 - [x] ◐ Auswertung (früher Karte Trainingswoche): Stunden, Erkenntnisse, Zahlen, blätterbar (Pfeile, Wischen, Balken)
 - [x] ✓ Vorschau „Nächste Woche“ mit Abweichungen vom Original-Plan
 - [x] ◐ Gemeinsamer Kalender Gym / Dehnen / Wettkampf, 5 Wochen, blätterbar
