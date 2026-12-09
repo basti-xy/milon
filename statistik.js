@@ -318,9 +318,7 @@ function handleStatsAction(act, el) {
 function statsTileHtml() {
   const d = statsData();
   const y = d?.years?.[d.years.length - 1];
-  return `<a class="tile st-tile" href="#/statistik">
-    <div class="sec-head"><span class="k">Jahre & Statistik</span><span class="m small muted">›</span></div>
-    ${y ? `<p class="small" style="margin:6px 0 0">${y.year} bisher: ${stFmt(y.sports.swim.km)} km Schwimmen · ${stFmt(y.sports.bike.km)} km Rad · ${stFmt(y.sports.run.km)} km Laufen · ${stFmt(y.hours)} h</p>`
-    : '<p class="small muted" style="margin:6px 0 0">Kilometer, Stunden und Jahresübersichten.</p>'}
-  </a>`;
+  return trLinkRow('#/statistik', 'Jahre & Statistik', y
+    ? `${y.year}: ${stFmt(y.sports.swim.km)} km Schwimmen · ${stFmt(y.sports.bike.km)} km Rad · ${stFmt(y.sports.run.km)} km Laufen · ${stFmt(y.hours)} h`
+    : 'Kilometer, Stunden und Jahresübersichten');
 }

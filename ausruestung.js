@@ -177,11 +177,8 @@ function arTileHtml() {
   if (!cat?.items?.length) return '';
   const units = arUnits();
   const warn = cat.items.filter((x) => !x.retired).flatMap((it) => arWarnings(it, units).map((w) => `${it.name} – ${w}`));
-  return `<a class="tile st-tile" href="#/ausruestung">
-    <div class="sec-head"><span class="k">Ausrüstung</span><span class="m small muted">›</span></div>
-    <p class="small muted" style="margin:6px 0 0">Räder, Schuhe und Rolle – Kilometer, Komponenten, Notizen.</p>
-    ${warn.length ? `<p class="small bad" style="margin:4px 0 0">${esc(warn[0])}${warn.length > 1 ? ` (+${warn.length - 1})` : ''}</p>` : ''}
-  </a>`;
+  return trLinkRow('#/ausruestung', 'Ausrüstung', 'Räder, Schuhe, Rolle – km und Komponenten',
+    warn.length ? `${warn[0]}${warn.length > 1 ? ` (+${warn.length - 1})` : ''}` : '');
 }
 
 /* ---------- Seiten ---------- */

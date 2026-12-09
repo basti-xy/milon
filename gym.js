@@ -398,6 +398,7 @@ function gymSectionsHtml(now = new Date()) {
   const plans = gymPlans();
   const list = getGymSessions();
   const recent = [...list].reverse().slice(0, 8);
+  const histList = gymHistListHtml;
   return `
     <section class="section">
       <h2 class="section-title">Splits</h2>
@@ -412,7 +413,23 @@ function gymSectionsHtml(now = new Date()) {
     </section>
     ${recent.length ? `<section class="section">
       <h2 class="section-title">Letzte Einheiten</h2>
-      <ul class="hist-list card gym-hist">${recent.map((s) => `<li class="${isSkip(s) ? 'is-skip' : ''}">
+      ${histList(recent.slice(0, 4))}${recent.length > 4 ? `<details class="benefit gym-hist-more"><summary>Ältere (${recent.length - 4})</summary>${histList(recent.slice(4))}</details>` : ''}
+    </section>` : ''}
+    <section class="section">
+      <h2 class="section-title">Übungen</h2>
+      ${plans.splits.map((sp) => {
+        const exs = sp.exercises.filter(isTracked);
+        const nHint = exs.filter((ex) => progressionHint(ex, exerciseStats(ex.id))).length;
+        return `<details class="card ex-progress"><summary><span class="ex-sum"><span class="ex-sum-name">${esc(sp.name)}</span>
+          <span class="ex-sum-meta">${exs.length} Übungen${nHint ? ` · ${nHint}× mehr Gewicht` : ''}</span></span></summary>
+          ${exs.map((ex) => exerciseRowHtml(ex, sp.id)).join('')}</details>`;
+      }).join('')}
+    </section>
+    ${plans.rules?.length ? `<details class="benefit" style="margin:12px 0"><summary>Grundregeln</summary>${plans.rules.map((t) => `<p class="small muted">${esc(t)}</p>`).join('')}</details>` : ''}`;
+}
+/** Liste „Letzte Einheiten“ (v81 ausgelagert, damit ältere eingeklappt werden können). */
+function gymHistListHtml(items) {
+  return `<ul class="hist-list card gym-hist">${items.map((s) => `<li class="${isSkip(s) ? 'is-skip' : ''}">
         <span class="hist-date">${esc(fmtDate(s.date))}</span>
         ${isSkip(s) ? `<span class="hist-name">${esc(splitById(s.splitId)?.name || s.splitName || s.splitId)}
           <span class="muted small">ausgesetzt${s.reason && SKIP_REASONS[s.reason] ? ` · ${esc(SKIP_REASONS[s.reason])}` : ''}</span></span>
@@ -421,16 +438,7 @@ function gymSectionsHtml(now = new Date()) {
           <span class="muted small">ohne Sätze${s.durationMin ? ` · ${s.durationMin} min` : ''}${s.note ? ` · ${esc(s.note)}` : ''}</span></button>`
         : `<a class="hist-name" href="#/gym/edit/${encodeURIComponent(s.id)}">${esc(splitById(s.splitId)?.name || s.splitName || s.splitId)}
           <span class="muted small">${(s.exercises || []).length} Übungen${s.durationMin ? ` · ${s.durationMin} min` : ''}</span></a>`}
-      </li>`).join('')}</ul>
-    </section>` : ''}
-    <section class="section">
-      <h2 class="section-title">Übungen</h2>
-      ${plans.splits.map((sp) => `<div class="card ex-progress">
-        <div class="today-label">${esc(sp.name)}</div>
-        ${sp.exercises.filter(isTracked).map((ex) => exerciseRowHtml(ex, sp.id)).join('')}
-      </div>`).join('')}
-    </section>
-    ${plans.rules?.length ? `<details class="benefit" style="margin:12px 0"><summary>Grundregeln</summary>${plans.rules.map((t) => `<p class="small muted">${esc(t)}</p>`).join('')}</details>` : ''}`;
+      </li>`).join('')}</ul>`;
 }
 function exerciseRowHtml(ex, splitId) {
   const st = exerciseStats(ex.id);

@@ -214,13 +214,23 @@ function fmtMetric(m, v) {
   if (m.id === 'steps') return fmtInt(v);
   return fmtDec(v, metricDecimals(m.id));
 }
-/** Pfeil + Abweichung, grün = besser, rot = schlechter (Richtung je Wert). */
+/** Pfeil + Abweichung; grün = besser, rot = schlechter (Richtung je Wert), nur außerhalb der üblichen Schwankung. */
 function deltaHtml(m) {
   if (m.delta == null || m.avg28 == null) return '';
   const thr = m.id === 'sleep' ? 5 / 60 : m.id === 'steps' ? 250 : m.id === 'rhr' || m.id === 'resp' ? 0.5 : 1;
   if (Math.abs(m.delta) < thr) return '<span>→</span>';
   const up = m.delta > 0;
-  const good = m.better === 'none' ? null : (m.better === 'up') === up;
+  // v81: Farbe nur, wenn die Abweichung größer ist als die übliche Schwankung der letzten 28 Tage
+  // (1 Standardabweichung der eigenen Werte, beim 7-Tage-Schnitt der Schritte durch √7) – keine feste Grenze.
+  const vals = (Array.isArray(m.series28) ? m.series28 : []).filter((v) => typeof v === 'number');
+  let unusual = false;
+  if (vals.length >= 10) {
+    const mean = vals.reduce((a, v) => a + v, 0) / vals.length;
+    let sd = Math.sqrt(vals.reduce((a, v) => a + (v - mean) ** 2, 0) / (vals.length - 1));
+    if (m.value_kind === 'avg7') sd /= Math.sqrt(7);
+    unusual = Math.abs(m.delta) > sd;
+  }
+  const good = m.better === 'none' || !unusual ? null : (m.better === 'up') === up;
   const cls = good == null ? '' : good ? 'ok' : 'bad';
   const val = m.id === 'sleep' ? fmtHM(Math.abs(m.delta)) : m.id === 'steps' ? fmtInt(Math.abs(m.delta)) : fmtDec(Math.abs(m.delta), metricDecimals(m.id));
   return `<span class="${cls}">${up ? '↑' : '↓'} ${esc(val)}</span>`;
@@ -356,7 +366,10 @@ function todoHtml(d, s, a, now) {
   let openMin = 0;
   // 1. Einheiten aus dem Trainingsplan (Kraft aus dem Plan zählt nicht – Gym kommt aus Milon)
   const day = d?.week?.days?.find((x) => x.date === tKey);
-  for (const it of (day?.planned || []).filter((x) => x.sport !== 'strength')) {
+  const effTime = (it) => (typeof planTimeOf === 'function' ? planTimeOf(it.uid, tKey, it.time, it.plc_date) : (it.time !== '00:00' ? it.time : '')) || '99:99';
+  const todayPlan = (day?.planned || []).filter((x) => x.sport !== 'strength').map((it, i) => ({ it, i, t: effTime(it) }))
+    .sort((a, b) => a.t.localeCompare(b.t) || a.i - b.i).map((x) => x.it);   // v81: nach Uhrzeit
+  for (const it of todayPlan) {
     if (!it.done && it.min) openMin += it.min;
     const title = `${SPORT_NAME[it.sport] || 'Einheit'} · ${it.title}`;
     const time = typeof planTimeOf === 'function' ? planTimeOf(it.uid, tKey, it.time, it.plc_date) : (it.time !== '00:00' ? it.time : '');
@@ -420,7 +433,8 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
   const days = new Map();
   const add = (date, html) => { if (!days.has(date)) days.set(date, []); days.get(date).push(html); };
   const upcoming = new Map();   // Datum → Zeilen (noch geplant)
-  const addUp = (date, html) => { if (!upcoming.has(date)) upcoming.set(date, []); upcoming.get(date).push(html); };
+  // t = Uhrzeit „HH:MM“ (v81: innerhalb eines Tages nach Uhrzeit sortiert, ohne Uhrzeit ans Ende)
+  const addUp = (date, html, t = '') => { if (!upcoming.has(date)) upcoming.set(date, []); upcoming.get(date).push({ html, t: t || '99:99' }); };
   const row = (sport, title, sub, btn, cls = '', ist = '', more = '') => {
     const head = `<div class="h-row-title">${esc(title)}</div>${sub ? `<div class="h-row-sub">${esc(sub)}</div>` : ''}`;
     return `<div class="h-row ${cls}"><span class="sdot s-${esc(sport)}${cls === 'is-planned' ? ' o' : ''}" aria-hidden="true"></span>
@@ -442,7 +456,7 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
         const own = typeof pzOwn === 'function' ? pzOwn(p.uid, p.plc_date) : null;
         const back = !!own && !own.skip;   // schon zurückgeholt, Abgleich steht aus
         addUp(day.date, row(p.sport, `${SPORT_NAME[p.sport] || 'Einheit'} · ${p.title}`, back ? 'wird zurückgeholt …' : 'im Kalender gestrichen',
-          back ? '' : `<div class="h-row-btns"><button class="btn btn-ghost btn-sm" data-act="h-unskip" data-uid="${esc(p.uid)}" data-plc="${esc(p.plc_date)}">Zurückholen</button></div>`, 'is-missed'));
+          back ? '' : `<div class="h-row-btns"><button class="btn btn-ghost btn-sm" data-act="h-unskip" data-uid="${esc(p.uid)}" data-plc="${esc(p.plc_date)}">Zurückholen</button></div>`, 'is-missed'), p.time);
       }
       for (const p of (day.planned || []).filter((z) => !z.done && ['swim', 'bike', 'run'].includes(z.sport))) {
         if (day.date < tKey) add(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, `${p.swim_set ? 'dein Set' : 'aus dem Plan'} · nicht gemacht`, typeof planTimeBtnHtml === 'function' && p.uid ? `<div class="h-row-btns">${planTimeBtnHtml(p, day.date)}</div>` : '', 'is-missed', '', swimSetHtml(p.swim_set)));   // verpasst: auf einen anderen Tag schieben (v66)
@@ -452,7 +466,7 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
             typeof klPlanLinkHtml === 'function' ? klPlanLinkHtml({ ...p, date: day.date }) : '',
             day.date === tKey && p.uid ? unitBtnHtml({ date: day.date, sport: p.sport, title: p.title, planUid: p.uid, start: time || null, min: p.min || null }) : ''].join('');
           addUp(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, [p.min ? `${fmtHM(p.min / 60)} h` : '', p.swim_set ? 'dein Set · aufklappen' : 'geplant'].filter(Boolean).join(' · '),
-            `<div class="h-row-btns">${btns}</div>`, 'is-planned', '', swimSetHtml(p.swim_set)));
+            `<div class="h-row-btns">${btns}</div>`, 'is-planned', '', swimSetHtml(p.swim_set)), time);
         }
       }
     }
@@ -469,7 +483,7 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
           const sp = (g.split && splitById(g.split)) || nextSplit(list);
           const btn = day.date === tKey && sp ? `<div class="h-row-btns"><a class="btn btn-sm" href="#/gym/log/${encodeURIComponent(sp.id)}">Erfassen</a></div>` : '';
           addUp(day.date, row('strength', `Gym · ${sp?.name || (g.title || '').replace(/^Gym - /, '') || 'Gym'}`,
-            [g.time || '', cal ? 'im Kalender' : 'geplant'].filter(Boolean).join(' · '), btn, 'is-planned'));
+            [g.time || '', cal ? 'im Kalender' : 'geplant'].filter(Boolean).join(' · '), btn, 'is-planned'), g.time);
         }
       }
     }
@@ -502,7 +516,8 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
   const nUp = [...upcoming.values()].reduce((a, l) => a + l.length, 0);
   const label = offset === 0 ? 'Diese Woche' : offset === 1 ? 'Letzte Woche' : `KW ${isoWeek(mon)}`;
   const dayHead = (k) => `<div class="h-uw-day small muted">${esc(k === tKey ? `Heute · ${dateShort(k)}` : dateShort(k))}</div>`;
-  const upBody = [...upcoming.keys()].sort().map((k) => dayHead(k) + upcoming.get(k).join('')).join('');
+  const upBody = [...upcoming.keys()].sort().map((k) => dayHead(k) + upcoming.get(k).map((x, i) => ({ ...x, i }))
+    .sort((a, b) => a.t.localeCompare(b.t) || a.i - b.i).map((x) => x.html).join('')).join('');
   const doneBody = [...days.keys()].sort().reverse().map((k) => dayHead(k) + days.get(k).join('')).join('');
   const body = (upBody ? `<div class="h-uw-sec k">Noch geplant</div>${upBody}` : '') + (doneBody ? `${upBody ? '<div class="h-uw-sec k">Erledigt</div>' : ''}${doneBody}` : '');
   const range = `${pad2(mon.getDate())}.${pad2(mon.getMonth() + 1)}.–${pad2(sun.getDate())}.${pad2(sun.getMonth() + 1)}.`;
@@ -827,6 +842,11 @@ function kdChartSvg(m, vs, lo, hi, avg) {
 /* =========================================================================
    Training: gemeinsamer Kalender, beide Streaks, Gym und Dehnen untereinander
    ========================================================================= */
+/** Eine Zeile in der Liste „Statistik · Kleidung · Ausrüstung · Garmin“ im Training-Tab (v81, statt je einer Kachel). */
+function trLinkRow(href, title, sub, warn = '') {
+  return `<a class="tr-link" href="${href}"><div class="tr-link-main"><div class="tr-link-t">${esc(title)}</div>
+    ${sub ? `<div class="tr-link-s">${esc(sub)}</div>` : ''}${warn ? `<div class="tr-link-s bad">${esc(warn)}</div>` : ''}</div>${ICONS.chevron}</a>`;
+}
 function renderTraining() {
   const now = new Date();
   const hist = getHistory();
@@ -851,10 +871,10 @@ function renderTraining() {
         <div class="sub">Wochenziel ${weeklyTarget()} · ${healthData()?.week?.gym_kalender ? 'Gym-Tage aus dem Kalender' : `Gym-Tage ${esc(gymDays().map((x) => WD_SHORT[(x + 6) % 7]).join(', '))}`}</div>
       </section>` : ''}
     </div>
-    ${typeof statsTileHtml === 'function' ? statsTileHtml() : ''}
-    ${typeof klTileHtml === 'function' ? klTileHtml() : ''}
-    ${typeof arTileHtml === 'function' ? arTileHtml() : ''}
-    ${typeof garminTileHtml === 'function' ? garminTileHtml() : ''}
+    <section class="tile tr-links">${[typeof statsTileHtml === 'function' ? statsTileHtml() : '',
+      typeof klTileHtml === 'function' ? klTileHtml() : '',
+      typeof arTileHtml === 'function' ? arTileHtml() : '',
+      typeof garminTileHtml === 'function' ? garminTileHtml() : ''].join('')}</section>
     <div class="tr-cols">
       <div>
         <h2 class="section-title">Gym</h2>

@@ -710,6 +710,17 @@ body.has-tabbar .page { padding-bottom: calc(96px + var(--safe-bottom)); }
 .ex-progress { padding: 12px 14px 4px; }
 .exp-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hair); min-height: 52px; }
 .ex-progress .today-label + .exp-row { border-top: 0; }
+/* v81: Übungen je Split eingeklappt */
+details.ex-progress { padding: 0 14px; margin-bottom: 8px; }
+details.ex-progress > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 13px 0; }
+details.ex-progress > summary::-webkit-details-marker { display: none; }
+details.ex-progress > summary::after { content: "+"; flex: none; align-self: center; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); color: var(--text-2); font-size: .8rem; }
+details.ex-progress[open] > summary::after { content: "−"; }
+details.ex-progress[open] { padding-bottom: 4px; }
+.ex-sum { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ex-sum-name { font-family: var(--serif); font-size: 17px; line-height: 1.2; }
+.ex-sum-meta { color: var(--text-2); font-family: var(--mono); font-size: 11.5px; }
+.gym-hist-more { margin: 4px 0 0; }
 .exp-main { flex: 1; min-width: 0; }
 .exp-name { font-family: var(--serif); font-size: 17px; line-height: 1.2; }
 .exp-meta { color: var(--text-2); font-family: var(--mono); font-size: 11.5px; }
@@ -922,6 +933,15 @@ body.has-tabbar .page { padding-bottom: calc(96px + var(--safe-bottom)); }
 .st-seg button { flex: none; padding: 0 11px; }
 .st-ctrl { flex-direction: column; align-items: flex-start; }
 .st-tile { display: block; padding: 12px 14px; margin-bottom: 12px; color: inherit; text-decoration: none; }
+/* v81: Statistik · Kleidung · Ausrüstung · Garmin als eine Liste im Training-Tab */
+.tr-links { padding: 0 14px; margin-bottom: 12px; }
+.tr-link { display: flex; align-items: center; gap: 10px; padding: 11px 0; min-height: 52px; color: inherit; text-decoration: none; border-top: 1px solid var(--hair); }
+.tr-link:first-child { border-top: 0; }
+.tr-link-main { flex: 1; min-width: 0; }
+.tr-link-t { font-family: var(--serif); font-size: 17px; line-height: 1.2; }
+.tr-link-s { color: var(--text-2); font-size: 12.5px; line-height: 1.35; margin-top: 2px; }
+.tr-link-s.bad { color: var(--bad); }
+.tr-link svg { flex: none; width: 16px; height: 16px; color: var(--text-2); }
 .st-bar { fill: var(--text-3); }
 .st-bar.s-swim { fill: var(--sport-swim); } .st-bar.s-bike { fill: var(--sport-bike); } .st-bar.s-run { fill: var(--sport-run); }
 .st-bar.s-strength { fill: var(--sport-strength); } .st-bar.s-stretch { fill: var(--sport-stretch); } .st-bar.s-other { fill: var(--text-3); }
