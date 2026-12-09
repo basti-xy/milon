@@ -547,7 +547,7 @@ function dehnRows(s, a, now, addMin) {
     const r = routineById(s.madeUpToday);
     if (r) out.push(dehnRow(r, `Dehnen · ${shortName(r)}`, null, { done: true, sub: `nachgeholt${serie} · morgen ${planName(nextExpected(s))}` }));
   } else if (expected === 'pause') {
-    if (!owedR) out.push(`<div class="h-row"><span class="sdot s-stretch" aria-hidden="true"></span><div class="h-row-main"><div class="h-row-title">Dehnen · Pause</div><div class="h-row-sub">zählt automatisch${serie} · morgen ${esc(planName(nextExpected(s)))}</div></div></div>`);
+    // Pausentag: unter „Heute steht an“ nichts zum Dehnen zeigen (Wunsch des Nutzers 09.12.2026)
   } else {
     const r = routineById(expected);
     if (r) { addMin(totalDuration(r) / 60); out.push(dehnRow(r, `Dehnen · ${shortName(r)}`, 'Start', { sub: `${r.exercises.length} Übungen · ${Math.max(1, Math.round(totalDuration(r) / 60))} min${serie}` })); }
