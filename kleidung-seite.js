@@ -47,10 +47,7 @@ function saveKlRule(sport, idx, cat, text) {
 /* ---------- Kachel und Links ---------- */
 function klTileHtml() {
   if (typeof klModel !== 'function' || !klModel()) return '';
-  return `<a class="tile st-tile" href="#/kleidung">
-    <div class="sec-head"><span class="k">Was ziehe ich an?</span><span class="m small muted">›</span></div>
-    <p class="small muted" style="margin:6px 0 0">Kleidung nach Wetter für Rad und Laufen – Rechner und Tabelle.</p>
-  </a>`;
+  return trLinkRow('#/kleidung', 'Was ziehe ich an?', 'Kleidung nach Wetter für Rad und Laufen');
 }
 /** Link „Kleidung“ an einer offenen Plan-Einheit (Heute → Steht heute an). */
 function klPlanLinkHtml(it) {

@@ -326,20 +326,31 @@ function renderAbend() {
   const res = store.get(ABEND_KEYS.result, null);
   const days = Array.from({ length: 14 }, (_, i) => dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)))
     .filter((d) => d !== dayKey(now) || now.getHours() >= ABEND_EVENING_H);
+  // v81: Nachtragen nur für die letzten zwei Abende (danach erinnert man sich nicht mehr verlässlich), Ändern immer
+  const lastOpen = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 2));
   const rows = days.map((d) => {
     const e = abendEntry(d);
     const auto = abendAutoText(d);
+    const btn = e || d >= lastOpen
+      ? `<button class="btn btn-sm ${e ? 'btn-ghost' : ''}" data-act="ab-open" data-date="${esc(d)}">${e ? 'Ändern' : 'Eintragen'}</button>` : '';
     return `<div class="h-row ${e ? 'is-done' : ''}"><div class="h-row-main"><div class="h-row-title">${esc(abendDayName(d, now))}</div>
       <div class="h-row-sub">${esc(e ? abendSummary(e) : 'keine Angabe')}</div>${auto ? `<div class="h-row-ist">Sport am Abend: ${esc(auto)}</div>` : ''}</div>
-      <button class="btn btn-sm ${e ? 'btn-ghost' : ''}" data-act="ab-open" data-date="${esc(d)}">${e ? 'Ändern' : 'Eintragen'}</button></div>`;
+      ${btn}</div>`;
   }).join('');
   const facs = res?.factors || [];
-  const grp = (src) => facs.filter((f) => f.source === src).map(abendFactorHtml).join('');
+  // v81: noch nicht auswertbare Punkte gesammelt in einer eingeklappten Zeile statt je eine Karte
+  const grp = (src) => {
+    const fs = facs.filter((f) => f.source === src);
+    const ready = fs.filter((f) => f.ready), wait = fs.filter((f) => !f.ready);
+    return ready.map(abendFactorHtml).join('') + (wait.length ? `<details class="ab-f"><summary><div class="ab-f-h"><span>Noch zu wenig Nächte (${wait.length})</span></div>
+      <div class="small muted">${esc(wait.map((f) => f.label).join(' · '))}</div></summary>${wait.map(abendFactorHtml).join('')}</details>` : '');
+  };
+  const nTxt = (n) => `${n} ${n === 1 ? 'Abend' : 'Abende'}`;
   app.innerHTML = `<div class="page page-mid page-abend">
     ${topbar({ backHref: '#/', title: 'Abend & Schlaf' })}
     <section class="tile"><div class="h-todo-head"><span class="k">Letzte 14 Abende</span></div>${rows}</section>
     <h2 class="section-title">Auswertung</h2>
-    ${res ? `<p class="small muted">${esc(`${res.n_entries} Abende eingetragen${res.first_entry ? ` seit ${dateShort(res.first_entry)}` : ''} · Stand ${new Date(res.updated).toLocaleDateString('de-DE')}`)}.
+    ${res ? `<p class="small muted">${esc(`${nTxt(res.n_entries)} eingetragen${res.first_entry ? ` seit ${dateShort(res.first_entry)}` : ''} · Stand ${new Date(res.updated).toLocaleDateString('de-DE')}`)}.
       Verglichen wird die Nacht danach: Abweichung vom eigenen Normalwert, Trainingslast des Tages herausgerechnet. Keine vorher festgelegten
       Grenzen – bei Uhrzeiten und Mengen zeigt die Auswertung den Effekt je Stunde bzw. Stufe und sucht die Grenze in den Daten.
       Grün/rot nur, wenn die Spanne nicht über 0 geht. Zusammenhänge, keine Beweise.</p>

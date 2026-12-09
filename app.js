@@ -1576,6 +1576,7 @@ app.addEventListener('touchend', (e) => {
 
 function backupReminderHtml(hist, now) {
   if (!storageOk || hist.length < 5) return '';
+  if (GHSync.getConfig()) return '';   // v81: mit Sync liegt alles im Daten-Repository – Hinweis überflüssig
   const last = getMeta().lastBackupAt;
   const days = last ? Math.floor((now - new Date(last)) / 86400000) : null;
   if (days !== null && days < BACKUP_REMINDER_DAYS) return '';

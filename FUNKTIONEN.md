@@ -75,6 +75,12 @@ Bei jedem größeren Umbau vorher durchgehen und am Ende abhaken. Stand: v35 (Gy
 - [x] ✓ Auswertung: Text zur Belastung (`load_note`) mit Link zum Verlauf
 - [x] ✓ Ohne Tagesdaten: Hinweis statt Fehler
 
+- [x] ✓ Aufräumen (v81, Auswahl des Nutzers 09.12.2026): „Woche“ und „Steht heute an“ innerhalb eines Tages nach Uhrzeit sortiert;
+  Körper-Kacheln färben den Pfeil nur, wenn die Abweichung größer ist als die übliche Schwankung (1 Standardabweichung der letzten 28 Tage,
+  bei den Schritten durch √7) – sonst grau; Backup-Hinweis nur ohne Sync; Abend-Seite: „Eintragen“ nur für die letzten zwei Abende,
+  noch nicht auswertbare Punkte eingeklappt in einer Zeile; Training-Tab: Statistik · Kleidung · Ausrüstung · Garmin als eine Liste,
+  „Letzte Einheiten“ 4 + Ältere eingeklappt, Übungen je Split eingeklappt (mit „n× mehr Gewicht“)
+
 ## Werte
 - [x] ✓ Gruppen, Verlauf als Linie, PR-Verbesserung, Trendpfeile (iPad 2 Spalten)
 - [x] ✓ Unter FTP, Schwellentempo und CSS grau die Schätzung aus dem Training (Spanne, Stand, ggf. Vorschlag), Tipp öffnet Belastung (v33)
