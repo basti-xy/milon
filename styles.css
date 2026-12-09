@@ -803,6 +803,8 @@ details.ex-progress[open] { padding-bottom: 4px; }
 .val-row > summary, .val-row.is-open { display: flex; align-items: center; gap: 12px; padding: 11px 0; list-style: none; min-height: 52px; }
 .val-row > summary::-webkit-details-marker { display: none; }
 .val-row:not([data-single]) > summary { cursor: pointer; }
+.val-full { margin: -4px 0 10px; line-height: 1.4; }   /* v81: ganze Herkunft beim Antippen */
+.ld-thr-src { text-transform: none; letter-spacing: 0; font-weight: 400; }
 .val-main { flex: 1; min-width: 0; }
 .val-name { font-family: var(--serif); font-size: 17px; line-height: 1.2; }
 .val-est { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -6px 0 0; padding: 0 0 10px;

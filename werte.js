@@ -97,6 +97,30 @@ function deltaText(item, entries) {
 
 /** "Wettkampf · Anmerkung" eines Eintrags (event ist optional). */
 const entryInfo = (e) => [e.event, e.note].filter(Boolean).join(' · ');
+/** v81: Herkunft kurz für die Zeile unter dem Namen – ohne „Herkunft:“, Dateinamen und doppeltes „Stand …“, nur der erste Teil
+    (bis „ – “, „; “ oder Satzende außerhalb von Klammern). Der ganze Text steht beim Antippen darunter. */
+function shortNote(note, date) {
+  let t = String(note || '').replace(/^Herkunft:\s*/, '')
+    .replace(/\s*\([^()]*\.(?:json|csv|py)\b[^()]*\)/g, '');
+  if (date) {
+    const [y, m, d] = date.split('-');
+    t = t.replace(new RegExp(`,?\\s*Stand ${d}\\.${m}\\.${y}`, 'g'), '');
+  }
+  let depth = 0, cut = t.length;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === '(') depth++;
+    else if (c === ')') depth = Math.max(0, depth - 1);
+    else if (!depth && (t.startsWith(' – ', i) || t.startsWith('; ', i) || (c === '.' && t[i + 1] === ' ' && /[A-ZÄÖÜ]/.test(t[i + 2] || '') && !/\d/.test(t[i - 1] || '')))) { cut = i; break; }
+  }
+  t = t.slice(0, cut).trim().replace(/[.,;]$/, '');
+  if (t.length > 70) {
+    t = t.slice(0, 68).replace(/[\s,]+\S*$/, '');
+    if ((t.match(/\(/g) || []).length > (t.match(/\)/g) || []).length) t = t.slice(0, t.lastIndexOf('(')).trim();   // keine halbe Klammer
+    t += ' …';
+  }
+  return t;
+}
 
 function valueItemHtml(item, group = {}) {
   const entries = Array.isArray(item.entries) ? item.entries : [];
@@ -109,11 +133,14 @@ function valueItemHtml(item, group = {}) {
   }
   const spark = valueLine(item, entries);
   const delta = group.pr ? deltaText(item, entries) : '';
-  return `<details class="val-row" ${entries.length > 1 ? '' : 'data-single'}>
+  const many = entries.length > 1;
+  const info = many ? (cur.event || '') : [cur.event, shortNote(cur.note, cur.date)].filter(Boolean).join(' · ');
+  const full = !many && cur.note && shortNote(cur.note, cur.date) !== cur.note.trim() ? cur.note : '';
+  return `<details class="val-row" ${many || full ? '' : 'data-single'}>
     <summary>
       <div class="val-main">
         <div class="val-name">${esc(item.name)}</div>
-        <div class="small muted">${cur.date ? `Stand ${esc(fmtStand(cur.date))}` : 'aktuell'}${(entries.length > 1 ? cur.event : entryInfo(cur)) ? ` · ${esc(entries.length > 1 ? cur.event : entryInfo(cur))}` : ''}</div>
+        <div class="small muted">${cur.date ? `Stand ${esc(fmtStand(cur.date))}` : 'aktuell'}${info ? ` · ${esc(info)}` : ''}</div>
       </div>
       ${spark ? `<div class="val-spark">${spark}</div>` : ''}
       <div class="val-value"><strong>${esc(fmtValue(item, cur.value))}</strong> <span class="muted">${esc(item.unit || '')}</span>${group.pr ? '' : trendHtml(item, entries)}${delta ? `<div class="val-delta" title="Verbesserung ggü. dem vorherigen PR">${esc(delta)}</div>` : ''}</div>
@@ -122,6 +149,7 @@ function valueItemHtml(item, group = {}) {
       <span class="hist-date">${esc(fmtStand(e.date))}</span>
       <span class="hist-name">${esc(fmtValue(item, e.value))} ${esc(item.unit || '')}${entryInfo(e) ? ` <span class="muted small">· ${esc(entryInfo(e))}</span>` : ''}</span>
     </li>`).join('')}</ul>` : ''}
+    ${full ? `<p class="small muted val-full">${esc(full)}</p>` : ''}
   </details>`;
 }
 
@@ -165,6 +193,6 @@ function renderWerte() {
       <p class="small muted">Lege <code>${VALUES_PATH}</code> in deinem Daten-Repository an.
       ${GHSync.getConfig() ? 'Danach in den Einstellungen „Jetzt abgleichen“.' : 'Verbinde dazu zuerst die Synchronisierung in den Einstellungen.'}</p>
     </section>`}
-    ${d ? '<p class="footnote">Werte pflegst du in <code>training/values.json</code>. Neue Messungen unten an „entries“ anhängen – dann zeigt Milon den Verlauf.</p>' : ''}
+    ${d ? '<p class="footnote">Antippen zeigt Verlauf und Herkunft. Neue Werte kommen in der Wochenauswertung dazu.</p>' : ''}
   </div>`;
 }

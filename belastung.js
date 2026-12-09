@@ -183,9 +183,13 @@ function loadVerlaufHtml(t, h) {
     const m = /^values\.json (\d{4})-(\d{2})-(\d{2})$/.exec(src || '');
     if (m) return `seit ${m[3]}.${m[2]}.${m[1]}`;
     return ({ 'values.json ohne Datum': 'eingetragen', 'Schätzung (thresholds.json)': 'Schätzung', 'Garmin-Einstellung (NP/IF)': 'damals in Garmin eingestellt' })[src]
-      || String(src || '').replace('vorläufig aus Becken-Einheiten', 'vorläufig, aus dem Training');
+      || String(src || '').replace('vorläufig aus Becken-Einheiten', 'vorläufig, aus dem Training')
+        .replace(/\s*\([^()]*\.(?:json|csv|py)\b[^()]*\)/g, '');   // v81: keine Dateinamen
   };
-  const thRow = (label, v, unit, src) => `<li><span>${label}</span><span>${v != null ? `${esc(String(v))}${unit}` : '–'} <small class="muted">${esc(srcText(src))}</small></span></li>`;
+  // v81: Herkunft nur einmal, wenn sie bei allen Schwellen gleich ist
+  const srcs = [th.ftp, th.run_pace, th.css, th.lthr_bike, th.lthr_run].filter((x) => x?.value != null).map((x) => srcText(x.src));
+  const oneSrc = srcs.length > 1 && srcs.every((x) => x === srcs[0]) ? srcs[0] : '';
+  const thRow = (label, v, unit, src) => `<li><span>${label}</span><span>${v != null ? `${esc(String(v))}${unit}` : '–'}${oneSrc ? '' : ` <small class="muted">${esc(srcText(src))}</small>`}</span></li>`;
   return `
     <div class="ld-today">
       <div><span class="k">Fitness</span><strong>${fmtLoad(t.ctl)}</strong><small>${fmtSigned(t.ramp7)} in 7 Tagen</small></div>
@@ -214,7 +218,7 @@ function loadVerlaufHtml(t, h) {
     ${cm ? `<p class="small muted ld-note">${esc(cm.name)} bei gleich vielen Tagen bis zum Rennen (${t.goal ? `${esc(String(t.goal.days))} Tage bis ${esc(t.goal.name)}` : ''}): Fitness ${fmtLoad(cm.ctl)}, Form ${fmtSigned(cm.tsb)}.</p>` : ''}
     ${ahead.length ? '<p class="small muted ld-note">Gestrichelt: Schätzung aus dem Plan (Dauer der geplanten Einheiten × typische Last der letzten Wochen).</p>' : ''}
     <section class="tile ld-thr">
-      <div class="k">Genutzte Schwellen</div>
+      <div class="k">Genutzte Schwellen${oneSrc ? ` <span class="ld-thr-src">· ${esc(oneSrc)}</span>` : ''}</div>
       <ul class="kd-list">
         ${thRow('FTP', th.ftp?.value != null ? Math.round(th.ftp.value) : null, ' W', th.ftp?.src)}
         ${thRow('Schwellenpace', th.run_pace?.value, ' /km', th.run_pace?.src)}
