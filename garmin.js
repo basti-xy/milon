@@ -56,8 +56,9 @@ function renderGarmin() {
           <li>Im Fenster „Aus Zwischenablage“ (oder einfügen), dann „Auf die Uhr“.</li>
           <li>Garmin Connect App am Handy öffnen – die Uhr holt die Workouts beim Abgleich.</li>
         </ol>
-        <p class="small muted">Geänderte Sets werden ersetzt, gestrichene gelöscht, unveränderte bleiben. Beine, Technik und Sculling sind Drill-Schritte:
-          die Uhr zählt dort keine Bahnen, weiter per Rundentaste. Tempo steht als Hinweis am Schritt.</p>
+        <p class="small muted">Geänderte Sets werden ersetzt, gestrichene gelöscht, unveränderte bleiben. Als Übung (Drill) laufen nur Blöcke, die die Uhr
+          nicht erkennt: Beine, einarmig, Tauchen, Sculling und Stilwechsel mitten auf der Bahn – dort zählt sie keine Bahnen, weiter per Rundentaste.
+          Abschlag und Faust laufen als Kraul. Tempo steht als Hinweis am Schritt.</p>
         </div>
       </section>
       <section class="tile">
