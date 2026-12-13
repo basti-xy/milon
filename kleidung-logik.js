@@ -9,6 +9,8 @@
    Die gefühlte Temperatur wird gespeichert, fließt aber nicht ein (enthält den Wind schon).
    ========================================================================= */
 const KL_SPORT = { run: 'lauf', bike: 'rad' };
+/** Kleidungs-Sportart einer Einheit; Wettkampf über seine Sportart (raceSport/race_sport aus daily.json, seit v84). */
+const klSportOf = (it) => KL_SPORT[it?.sport] || (it?.sport === 'race' ? KL_SPORT[it.raceSport || it.race_sport] : undefined);
 const KL_FACTORS = ['intensity', 'duration', 'wind', 'wet', 'light'];
 
 /** Wind-Stufe aus Mittelwind und Böen (km/h); null, wenn beides fehlt. */

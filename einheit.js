@@ -221,7 +221,8 @@ function unitEntryFor(it) {
   // Aufzeichnung ohne bekannte Plan-Zuordnung (z. B. ältere Wochen aus weekly.json): ein vorher zur Plan-Einheit erfasster Eintrag
   // desselben Tages und derselben Sportart ohne Garmin-ID – nur wenn es genau einen gibt. Beim Speichern bekommt er die Garmin-ID.
   if (it.activityId) {
-    const cand = list.filter((e) => !e.activityId && e.planUid && e.date === it.date && e.sport === it.sport);
+    // Wettkampf: Eintrag zur Plan-Einheit „race“ gehört zur Aufzeichnung seiner Sportart (v84)
+    const cand = list.filter((e) => !e.activityId && e.planUid && e.date === it.date && (e.sport === it.sport || e.sport === 'race'));
     if (cand.length === 1) return cand[0];
   }
   return null;

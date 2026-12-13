@@ -374,7 +374,7 @@ function todoHtml(d, s, a, now) {
     const title = `${SPORT_NAME[it.sport] || 'Einheit'} · ${it.title}`;
     const time = typeof planTimeOf === 'function' ? planTimeOf(it.uid, tKey, it.time, it.plc_date) : (it.time !== '00:00' ? it.time : '');
     const ubtn = typeof unitBtnHtml === 'function' && (it.uid || it.activity_id)
-      ? unitBtnHtml({ date: tKey, sport: it.sport, title: it.title, planUid: it.uid || null, activityId: it.activity_id || null, start: time || null, min: it.min || null }) : '';
+      ? unitBtnHtml({ date: tKey, sport: it.sport, title: it.title, planUid: it.uid || null, activityId: it.activity_id || null, start: time || null, min: it.min || null, ...(it.race_sport ? { raceSport: it.race_sport } : {}) }) : '';
     const tbtn = !it.done && typeof planTimeBtnHtml === 'function' ? planTimeBtnHtml(it, tKey) : '';
     rows.push(`<div class="h-row ${it.done ? 'is-done' : ''}">
       <span class="sdot s-${esc(it.sport)}" aria-hidden="true"></span>
