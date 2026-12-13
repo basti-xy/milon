@@ -75,10 +75,10 @@ function klNames(sport, cat) {
 const klShort = (label) => String(label).replace(/\s*\(.*\)\s*$/, '');
 const KL_RATE_SHORT = { 'zu kalt': 'zu kalt', 'etwas kalt': 'kühl', passt: 'passt', 'etwas warm': 'warm', 'zu warm': 'zu warm' };   // kurz für die Handybreite, voller Text im title
 
-/** Soll der Abschnitt erscheinen? Rad/Laufen, Modell geladen, nicht als Einheit drinnen (Zwift, Laufband) bekannt. */
+/** Soll der Abschnitt erscheinen? Rad/Laufen (auch Lauf-/Rad-Wettkampf), Modell geladen, nicht als Einheit drinnen (Zwift, Laufband) bekannt. */
 function klApplies(it, old) {
   if (old?.clothing) return !!klModel();
-  if (!KL_SPORT[it.sport] || !klModel()) return false;
+  if (!klSportOf(it) || !klModel()) return false;
   const w = it.activityId ? klWx()[String(it.activityId)] : null;
   return !(w && w.outdoor === false);
 }
@@ -94,7 +94,7 @@ function klApplies(it, old) {
 function klInitialState(it, old) {
   const M = klModel().modell;
   if (old?.clothing) return { ...structuredClone(old.clothing), _windManual: true, _src: old.clothing.wxSrc || 'nutzer', _edited: false, _sugg: {} };
-  const sport = KL_SPORT[it.sport];
+  const sport = klSportOf(it);
   const w = it.activityId ? klWx()[String(it.activityId)] : null;
   const pl = klWxPlan(it.planUid);
   let wx = w?.wx || null;

@@ -51,7 +51,7 @@ function klTileHtml() {
 }
 /** Link „Kleidung“ an einer offenen Plan-Einheit (Heute → Steht heute an). */
 function klPlanLinkHtml(it) {
-  if (typeof klModel !== 'function' || !klModel() || it.done || !KL_SPORT[it.sport] || !it.uid) return '';
+  if (typeof klModel !== 'function' || !klModel() || it.done || !klSportOf(it) || !it.uid) return '';
   return `<a class="btn btn-ghost btn-sm kl-plan-link" href="#/kleidung/plan/${encodeURIComponent(it.uid)}" aria-label="${esc(`Was anziehen: ${it.title}`)}">Kleidung</a>`;
 }
 
