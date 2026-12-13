@@ -9,6 +9,8 @@
    Die gefühlte Temperatur wird gespeichert, fließt aber nicht ein (enthält den Wind schon).
    ========================================================================= */
 const KL_SPORT = { run: 'lauf', bike: 'rad' };
+/** Wettkampf-Kleidung (v86, Wunsch des Nutzers 13.12.2026): Intensität „wettkampf“ oder Eintrag zu einem Wettkampf (race). */
+const klIsWk = (u) => !!(u?.race || u?.clothing?.intensity === 'wettkampf');
 /** Kleidungs-Sportart einer Einheit; Wettkampf über seine Sportart (raceSport/race_sport aus daily.json, seit v84). */
 const klSportOf = (it) => KL_SPORT[it?.sport] || (it?.sport === 'race' ? KL_SPORT[it.raceSport || it.race_sport] : undefined);
 const KL_FACTORS = ['intensity', 'duration', 'wind', 'wet', 'light'];
@@ -133,16 +135,16 @@ function klUnitStufe(c, m) {
  * Gleiche Teile (ohne Groß-/Kleinschreibung) zusammenfassen, neueste Bewertung zählt, Anzahl zählen.
  * ok = passt/ohne Bewertung (Optionen), off = zu kalt/zu warm (markiert darunter);
  * tipp, wenn nur off: Vorschlag der kälteren (zu kalt) bzw. wärmeren (zu warm) Stufe, bei „etwas …“ derselben Stufe.
- * Wettkämpfe (race) zählen nicht (v85, Wunsch des Nutzers 13.12.2026): dauerhaft am Limit, wärmer als Intervalle mit Pausen –
- * sie würden „Erprobt“ für normale Einheiten verfälschen. Unter „Ähnliche Einheiten“ erscheinen sie weiter.
+ * Wettkämpfe getrennt (v86, Wunsch des Nutzers 13.12.2026): wk = Intensität „wettkampf“ → nur Wettkämpfe, sonst nur normale Einheiten
+ * (klIsWk) – Rennen am Limit würden „Erprobt“ für Training verfälschen. Unter „Ähnliche Einheiten“ erscheinen alle.
  * units = [{ date, title, clothing, race? }]
  */
-function klErprobt(sport, idx, cat, units, m, vorschlaege) {
+function klErprobt(sport, idx, cat, units, m, vorschlaege, wk = false) {
   const area = (m.kategorien[sport] || []).find((c) => c.key === cat)?.koerperbereich || null;
   const groups = new Map();
   for (const u of [...units].sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
     const c = u.clothing;
-    if (!c || c.sport !== sport || u.race) continue;
+    if (!c || c.sport !== sport || klIsWk(u) !== !!wk) continue;
     const items = (c.clothes?.[cat] || []).map((x) => String(x).trim()).filter(Boolean);
     if (!items.length || klUnitStufe(c, m)?.idx !== idx) continue;
     const key = items.map((x) => x.toLowerCase()).sort().join(' + ');
@@ -165,10 +167,10 @@ function klErprobt(sport, idx, cat, units, m, vorschlaege) {
   return { ok, off, tipp };
 }
 /** Empfehlung je Kategorie: { cat, name, src: 'eigeneRegel'|'erprobt'|'vorschlag', text, options, off, tipp } */
-function klEmpfehlung(sport, idx, units, rules, m, vorschlaege) {
+function klEmpfehlung(sport, idx, units, rules, m, vorschlaege, wk = false) {
   return (m.kategorien[sport] || []).map((c) => {
     const rule = (rules || []).find((r) => r.id === klRuleId(sport, idx, c.key) && String(r.text || '').trim());
-    const e = klErprobt(sport, idx, c.key, units, m, vorschlaege);
+    const e = klErprobt(sport, idx, c.key, units, m, vorschlaege, wk);
     const vor = vorschlaege?.[sport]?.[c.key]?.[idx] ?? '–';
     const cand = { eigeneRegel: rule ? { text: rule.text } : null, erprobt: e.ok.length ? { text: e.ok[0].text } : null, vorschlag: { text: vor } };
     const src = (m.vorrang || ['eigeneRegel', 'erprobt', 'vorschlag']).find((k) => cand[k]) || 'vorschlag';
@@ -193,6 +195,7 @@ function klHinweise(c, m) {
   if (c.wet === 'regen') out.push(['regen', h.texte.regen]);
   if (c.light === 'dunkel') out.push(['dunkel', h.texte.dunkel]);
   if (c.intensity === 'intervalle') out.push(['intervalle', h.texte.intervalle]);
+  if (c.intensity === 'wettkampf') out.push(['wettkampf', h.texte.wettkampf]);
   if (t != null && ((t <= h.glaetteBisTemp && c.wet && c.wet !== 'trocken') || t <= 0)) out.push(['glaette', h.texte.glaette]);
   if ((h.langeDauer?.[c.sport] || []).includes(c.duration)) out.push(['lang', h.texte.lang]);
   return out.filter((x) => x[1]);
@@ -200,5 +203,5 @@ function klHinweise(c, m) {
 
 if (typeof module !== 'undefined') {
   module.exports = { KL_SPORT, klWindStufe, klNaesse, klLicht, klDauer, klIntensitaet, klKleidungsTemp, klStufe,
-    klRuleId, klUnitStufe, klErprobt, klEmpfehlung, klAehnlich, klHinweise, klWxFromHourly };
+    klRuleId, klUnitStufe, klIsWk, klErprobt, klEmpfehlung, klAehnlich, klHinweise, klWxFromHourly };
 }
