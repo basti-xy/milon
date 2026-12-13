@@ -12,6 +12,8 @@
    oder Garmin, siehe einheit_namen.py im Daten-Repository), art = was die Einheit sein sollte (IDs wie einheit_arten.json).
    Gespeichert werden nur eigene Änderungen, nicht die Vorbelegung. Unter dem Namen in den Listen klein die Zeile
    „Was passiert ist“ (ist, wöchentlich aus den Messwerten gerechnet).
+   Seit v87 (Wunsch des Nutzers 13.12.2026) Schalter „Nichts gegessen und getrunken“: ohne_verpflegung = true, carbs_g 0, fluid_ml 0.
+   Ohne Schalter und ohne Eintrag heißt Verpflegung „unbekannt“ (die Auswertung fragt bei langen Einheiten nach).
    Carb-Mix (Wunsch des Nutzers 18.11.2026, ersetzt die Flaschen-Knöpfe): Scoop-Größe, Kohlenhydrate und Natrium je Gramm Pulver
    stehen nur im privaten Daten-Repository (verpflegung.json → mix, mit Quelle), nicht im Code. Milon lädt die Datei beim Abgleich.
    ========================================================================= */
@@ -231,7 +233,7 @@ function unitEntryFor(it) {
 const unitName = (it) => (unitEntryFor(it)?.name || '').trim() || it.title || '';
 /** Zeile „Was passiert ist“ unter dem Namen (nur Messwerte, kommt wöchentlich aus einheit_ist.py). */
 const unitIstHtml = (ist) => (ist ? `<div class="h-row-ist">${esc(ist)}</div>` : '');
-const unitHasData = (e) => !!e && (!!e.clothing || e.carbs_g != null || e.sodium_mg != null || e.fluid_ml != null || e.gut || (e.note || '').trim() || e.rpe != null || e.feel != null || e.mess_rpe != null);
+const unitHasData = (e) => !!e && (!!e.clothing || !!e.ohne_verpflegung || e.carbs_g != null || e.sodium_mg != null || e.fluid_ml != null || e.gut || (e.note || '').trim() || e.rpe != null || e.feel != null || e.mess_rpe != null);
 // Mess-Intervall beim Schwimmen (v65, Wunsch des Nutzers 01.12.2026): ein im Schwimmplan markiertes Intervall ohne Pullbuoy und
 // Flossen, gezielt schnell – Länge und Gefühl genau dieses Intervalls. Daraus schätzt app-daten die Schwimm-Schwelle (CSS) ohne Test.
 const MESS_LENGTHS = [200, 300, 400];
@@ -276,6 +278,7 @@ function openUnitSheet(it) {
     carbs: old?.carbs_g ?? null, parts: Array.isArray(old?.carbs_parts) ? old.carbs_parts.slice() : [], manual: false,
     fluid: old?.fluid_ml ?? null, gut: old?.gut || null, note: old?.note || '', rpe: old?.rpe ?? null, sodium: old?.sodium_mg ?? null,
     art: old?.art || it.art || null, messM: old?.mess_m ?? null, messRpe: old?.mess_rpe ?? null, feel: old?.feel ?? null,
+    none: !!old?.ohne_verpflegung,   // Schalter „Nichts gegessen und getrunken“ (v87): leer = unbekannt, Schalter = sicher nichts
   };
   const uhr = unitUhr(it) || {};   // Vorschlag von der Uhr – zählt nur, solange hier nichts angetippt ist
   const rpeDesc = () => (st.rpe ? rpeText(st.rpe) : uhr.rpe ? `${rpeText(uhr.rpe)} · von der Uhr` : rpeText(null));
@@ -304,7 +307,9 @@ function openUnitSheet(it) {
       <fieldset class="u-field"><legend class="k">Art <span class="muted">(was es sein sollte)</span></legend>
         <div class="u-chips u-arts" role="radiogroup">${UNIT_ARTEN.map(([v, l]) => `<button type="button" role="radio" class="u-chip ${st.art === v ? 'is-on' : ''}" data-u-art="${v}" aria-checked="${st.art === v}">${l}</button>`).join('')}</div>
       </fieldset>` : ''}
-      <fieldset class="u-field"><legend class="k">Kohlenhydrate</legend>
+      <div class="u-none-row"><label for="u-none" class="u-none-label">Nichts gegessen und getrunken</label>
+        <label class="switch"><input id="u-none" type="checkbox" role="switch" ${st.none ? 'checked' : ''}><span class="slider"></span></label></div>
+      <fieldset class="u-field u-food" ${st.none ? 'disabled' : ''}><legend class="k">Kohlenhydrate</legend>
         <div class="u-inrow"><input id="u-carbs" type="number" inputmode="numeric" min="0" max="2000" placeholder="0" value="${st.carbs ?? ''}"><span class="u-unit">g</span>
           <button type="button" class="btn btn-ghost btn-sm" data-u-carbs-reset ${st.carbs == null ? 'hidden' : ''}>Leeren</button></div>
         <div class="u-chips">${mix ? `<span class="small u-mixname">${esc(mix.name || 'Carb-Mix')}</span>${scoopBtn(1)}${scoopBtn(0.5)}`
@@ -313,7 +318,7 @@ function openUnitSheet(it) {
         <p class="small muted u-parts" id="u-parts">${esc(partsText())}</p>
         <p class="small u-sodium" id="u-sodium">${esc(sodiumText())}</p>
       </fieldset>
-      <fieldset class="u-field"><legend class="k">Getränk</legend>
+      <fieldset class="u-field u-food" ${st.none ? 'disabled' : ''}><legend class="k">Getränk</legend>
         <div class="u-inrow"><input id="u-fluid" type="number" inputmode="numeric" min="0" max="10000" step="50" placeholder="0" value="${st.fluid ?? ''}"><span class="u-unit">ml</span>
           ${FLUID_STEPS.map((ml) => `<button type="button" class="u-chip" data-u-fluid="${ml}">+${ml}</button>`).join('')}</div>
       </fieldset>
@@ -380,6 +385,14 @@ function openUnitSheet(it) {
     $('u-parts').textContent = partsText();
   });
   $('u-fluid').addEventListener('input', (e) => { st.fluid = e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))); });
+  // Schalter „Nichts gegessen und getrunken“ (v87, Wunsch des Nutzers 13.12.2026): an = 0 g und 0 ml, Eingaben gesperrt; aus = wieder leer
+  $('u-none').addEventListener('change', (e) => {
+    st.none = e.target.checked;
+    st.carbs = st.none ? 0 : null; st.fluid = st.none ? 0 : null; st.sodium = null; st.parts = []; st.manual = false;
+    syncCarbs();
+    $('u-fluid').value = st.fluid ?? '';
+    root.querySelectorAll('.u-food').forEach((f) => { f.disabled = st.none; });
+  });
   $('u-note').addEventListener('input', (e) => { st.note = e.target.value; });
   root.addEventListener('click', async (e) => {
     if (e.target === root) { close(); return; }
@@ -457,7 +470,8 @@ function openUnitSheet(it) {
     const entry = {
       id: old?.id || unitIds(it)[0], date: it.date, sport: it.sport, title: it.title || '',
       activityId: it.activityId ? String(it.activityId) : (old?.activityId || null), planUid: it.planUid || old?.planUid || null,
-      carbs_g: st.carbs, carbs_parts: st.parts, sodium_mg: st.sodium, fluid_ml: st.fluid,
+      carbs_g: st.none ? 0 : st.carbs, carbs_parts: st.none ? [] : st.parts, sodium_mg: st.none ? null : st.sodium, fluid_ml: st.none ? 0 : st.fluid,
+      ohne_verpflegung: st.none || undefined,
       clothing: kl ? kl.value() : (old?.clothing ?? null), gut: st.gut, note: st.note.trim(), rpe: st.rpe, feel: st.feel,
       gear: typeof arSectionValue === 'function' ? arSectionValue(root, old) : (old?.gear ?? null),   // ausruestung.js: nur Abweichungen
       name, art,
@@ -477,7 +491,7 @@ function openUnitSheet(it) {
     rerenderCurrent();
   });
   document.addEventListener('keydown', onKey, true);
-  setTimeout(() => $('u-carbs')?.focus({ preventScroll: true }), 50);
+  setTimeout(() => { if (!st.none) $('u-carbs')?.focus({ preventScroll: true }); }, 50);
 }
 
 // „Einheiten der Woche“ in der Auswertung: Auf-/Zuklappen merken, damit es nach dem Speichern offen bleibt

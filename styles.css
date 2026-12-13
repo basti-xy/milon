@@ -980,6 +980,9 @@ details.ex-progress[open] { padding-bottom: 4px; }
 .u-head h2 { margin: 2px 0 0; }
 .u-field { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
 .u-field legend { padding: 0; margin-bottom: 6px; }
+.u-none-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.u-none-label { font-size: 15px; }
+.u-field:disabled { opacity: .45; }
 .u-inrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .u-inrow input { width: 110px; min-height: 46px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--fill); color: var(--ink); font: inherit; font-size: 16px; }
 .u-unit { color: var(--text-2); margin-left: -2px; }
