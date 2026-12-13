@@ -53,7 +53,7 @@ function klRefreshWx(entries) {
     return { ...e, updatedAt: new Date().toISOString(), clothing: { ...c,
       temp: r(wx.temp), feelsLike: r(wx.feels), windKmh: r(wx.wind), gustKmh: r(wx.gust),
       wind: klWindStufe(wx.wind, wx.gust, M) || c.wind, wet: klNaesse(wx.precip_max, M) || c.wet, light: klLicht(wx.sun_s, wx.dark_share, M) || c.light,
-      intensity: klIntensitaet(w.zones, M) || c.intensity, duration: (w.min ? klDauer(c.sport, w.min, M) : null) || c.duration,
+      intensity: c.intensity === 'wettkampf' ? c.intensity : (klIntensitaet(w.zones, M) || c.intensity), duration: (w.min ? klDauer(c.sport, w.min, M) : null) || c.duration,
       wxSrc: 'open-meteo', wxUpdated: new Date().toISOString().slice(0, 10) } };
   });
   return n ? out : null;
@@ -107,7 +107,8 @@ function klInitialState(it, old) {
     sport, temp: r(wx?.temp), feelsLike: r(wx?.feels), windKmh: r(wx?.wind), gustKmh: r(wx?.gust),
     wind: wx ? klWindStufe(wx.wind, wx.gust, M) : null, wet: wx ? klNaesse(wx.precip_max, M) : null,
     light: wx ? klLicht(wx.sun_s, wx.dark_share, M) : null,
-    intensity: klIntensitaet(w?.zones, M) || pl?.intensity || null, duration: klDauer(sport, min, M), descents: false,
+    intensity: (it.sport === 'race' && M.zuAbschlaege.intensity[sport].some((o) => o.wert === 'wettkampf') ? 'wettkampf' : null)
+      || klIntensitaet(w?.zones, M) || pl?.intensity || null, duration: klDauer(sport, min, M), descents: false,
     clothes: {}, ratings: {}, note: '', _windManual: false, _src: src, _wxTime: start, _edited: false, _sugg: {},
   };
   // ohne Daten: mittlere bzw. neutrale Stufen
@@ -126,7 +127,7 @@ function klRecommend(st) {
   const r = klKleidungsTemp(st, d.modell);
   const s = r ? klStufe(st.sport, r.kt, d.modell) : null;
   if (!s || typeof klUnits !== 'function') return [];
-  return klEmpfehlung(st.sport, s.idx, klUnits(), typeof klRules === 'function' ? klRules() : [], d.modell, d.vorschlaege);
+  return klEmpfehlung(st.sport, s.idx, klUnits(), typeof klRules === 'function' ? klRules() : [], d.modell, d.vorschlaege, st.intensity === 'wettkampf');
 }
 
 function klSegHtml(st, f, title) {

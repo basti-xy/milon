@@ -137,7 +137,7 @@ function klOutHtml() {
   if (!r) return '<section class="card"><p class="small muted">Temperatur eintragen – dann kommen Stufe und Empfehlung.</p></section>';
   const s = klStufe(c.sport, r.kt, M);
   const units = klUnits();
-  const rec = klEmpfehlung(c.sport, s.idx, units, klRules(), M, D.vorschlaege);
+  const rec = klEmpfehlung(c.sport, s.idx, units, klRules(), M, D.vorschlaege, c.intensity === 'wettkampf');
   const sim = klAehnlich(c.sport, r.kt, units, M);
   const hints = klHinweise(c, M);
   const catName = (k) => (M.kategorien[c.sport] || []).find((x) => x.key === k)?.name || k;
@@ -162,7 +162,7 @@ function klOutHtml() {
     <section class="card">
       <div class="k">Ähnliche Einheiten</div>
       ${sim.length ? sim.map(({ u, s: us }) => `<details class="kl-sim">
-        <summary><span>${esc(dateShort(u.date))} · ${esc(u.title || '')}${u.race ? ' · Wettkampf' : ''}</span><span class="small muted">${esc(klNum(u.clothing.temp))} °C → ${esc(klNum(us.kt))} °C</span></summary>
+        <summary><span>${esc(dateShort(u.date))} · ${esc(u.title || '')}${klIsWk(u) ? ' · Wettkampf' : ''}</span><span class="small muted">${esc(klNum(u.clothing.temp))} °C → ${esc(klNum(us.kt))} °C</span></summary>
         <ul class="small">${Object.entries(u.clothing.clothes || {}).map(([k, l]) => `<li><span class="muted">${esc(catName(k))}:</span> ${esc(l.join(' + '))}</li>`).join('')}</ul>
         ${Object.keys(u.clothing.ratings || {}).length ? `<p class="small">${Object.entries(u.clothing.ratings).map(([a, v]) => `${esc(areaName(a))} <span class="${v === 'passt' ? '' : v.includes('kalt') ? 'kl-cold' : 'kl-warm'}">${esc(v)}</span>`).join(' · ')}</p>` : ''}
         ${u.clothing.note ? `<p class="small muted">${esc(u.clothing.note)}</p>` : ''}
