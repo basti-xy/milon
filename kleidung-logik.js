@@ -133,14 +133,16 @@ function klUnitStufe(c, m) {
  * Gleiche Teile (ohne Groß-/Kleinschreibung) zusammenfassen, neueste Bewertung zählt, Anzahl zählen.
  * ok = passt/ohne Bewertung (Optionen), off = zu kalt/zu warm (markiert darunter);
  * tipp, wenn nur off: Vorschlag der kälteren (zu kalt) bzw. wärmeren (zu warm) Stufe, bei „etwas …“ derselben Stufe.
- * units = [{ date, title, clothing }]
+ * Wettkämpfe (race) zählen nicht (v85, Wunsch des Nutzers 13.12.2026): dauerhaft am Limit, wärmer als Intervalle mit Pausen –
+ * sie würden „Erprobt“ für normale Einheiten verfälschen. Unter „Ähnliche Einheiten“ erscheinen sie weiter.
+ * units = [{ date, title, clothing, race? }]
  */
 function klErprobt(sport, idx, cat, units, m, vorschlaege) {
   const area = (m.kategorien[sport] || []).find((c) => c.key === cat)?.koerperbereich || null;
   const groups = new Map();
   for (const u of [...units].sort((a, b) => String(a.date).localeCompare(String(b.date)))) {
     const c = u.clothing;
-    if (!c || c.sport !== sport) continue;
+    if (!c || c.sport !== sport || u.race) continue;
     const items = (c.clothes?.[cat] || []).map((x) => String(x).trim()).filter(Boolean);
     if (!items.length || klUnitStufe(c, m)?.idx !== idx) continue;
     const key = items.map((x) => x.toLowerCase()).sort().join(' + ');

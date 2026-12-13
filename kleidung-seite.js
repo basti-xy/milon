@@ -56,7 +56,7 @@ function klPlanLinkHtml(it) {
 }
 
 /* ---------- Rechner ---------- */
-function klUnits() { return getUnitEntries().filter((e) => e.clothing).map((e) => ({ date: e.date, title: e.title, clothing: e.clothing })); }
+function klUnits() { return getUnitEntries().filter((e) => e.clothing).map((e) => ({ date: e.date, title: e.title, clothing: e.clothing, race: e.sport === 'race' })); }
 function klDefaultCalc(sport = 'lauf') {
   const M = klModel().modell;
   const neutral = (f) => M.zuAbschlaege[f][sport].find((o) => o.grad === 0)?.wert || M.zuAbschlaege[f][sport][0].wert;
@@ -162,7 +162,7 @@ function klOutHtml() {
     <section class="card">
       <div class="k">Ähnliche Einheiten</div>
       ${sim.length ? sim.map(({ u, s: us }) => `<details class="kl-sim">
-        <summary><span>${esc(dateShort(u.date))} · ${esc(u.title || '')}</span><span class="small muted">${esc(klNum(u.clothing.temp))} °C → ${esc(klNum(us.kt))} °C</span></summary>
+        <summary><span>${esc(dateShort(u.date))} · ${esc(u.title || '')}${u.race ? ' · Wettkampf' : ''}</span><span class="small muted">${esc(klNum(u.clothing.temp))} °C → ${esc(klNum(us.kt))} °C</span></summary>
         <ul class="small">${Object.entries(u.clothing.clothes || {}).map(([k, l]) => `<li><span class="muted">${esc(catName(k))}:</span> ${esc(l.join(' + '))}</li>`).join('')}</ul>
         ${Object.keys(u.clothing.ratings || {}).length ? `<p class="small">${Object.entries(u.clothing.ratings).map(([a, v]) => `${esc(areaName(a))} <span class="${v === 'passt' ? '' : v.includes('kalt') ? 'kl-cold' : 'kl-warm'}">${esc(v)}</span>`).join(' · ')}</p>` : ''}
         ${u.clothing.note ? `<p class="small muted">${esc(u.clothing.note)}</p>` : ''}
