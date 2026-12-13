@@ -518,11 +518,15 @@ function arSectionHtml(it, old) {
   const rows = kinds.map((k) => {
     const base = uf ? (uf.base[k] || '') : '__auto';
     const cur = old?.gear && k in old.gear ? old.gear[k] : base;
-    const items = cat.items.filter((x) => x.kind === k && (!x.retired || x.id === cur));
+    const all = cat.items.filter((x) => x.kind === k);
+    const opt = (x) => `<option value="${esc(x.id)}" ${cur === x.id ? 'selected' : ''}>${esc(x.name)}${x.retired ? ' (ausgemustert)' : ''}</option>`;
+    // Ausgemusterte Teile am Ende wählbar (v87, Wunsch des Nutzers 13.12.2026: alter Schuh aus Versehen angezogen)
+    const retired = all.filter((x) => x.retired);
     return `<label class="ar-lab"><span>${label[k]}</span><select class="ar-select" data-ar-kind="${k}" data-base="${esc(base)}">
       ${uf ? '' : `<option value="__auto" ${cur === '__auto' ? 'selected' : ''}>Automatisch (Standard nach der Aufzeichnung)</option>`}
-      ${items.map((x) => `<option value="${esc(x.id)}" ${cur === x.id ? 'selected' : ''}>${esc(x.name)}${x.retired ? ' (ausgemustert)' : ''}</option>`).join('')}
-      <option value="" ${cur === '' ? 'selected' : ''}>Ohne</option></select></label>`;
+      ${all.filter((x) => !x.retired).map(opt).join('')}
+      <option value="" ${cur === '' ? 'selected' : ''}>Ohne</option>
+      ${retired.length ? `<optgroup label="Ausgemustert">${retired.map(opt).join('')}</optgroup>` : ''}</select></label>`;
   }).join('');
   return `<fieldset class="u-field ar-unit-gear"><legend class="k">Ausrüstung</legend>${rows}
     <p class="small muted" style="margin:4px 0 0">${uf ? 'Schon eingetragen – nur ändern, wenn du etwas anderes benutzt hast.' : 'Wird nach der Aufzeichnung automatisch eingetragen – oder hier festlegen.'}</p></fieldset>`;
