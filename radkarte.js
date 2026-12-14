@@ -15,7 +15,7 @@ const RK_KEYS = {
   aend: 'milon.radkarte.aenderungen.v1', dirty: 'milon.radkarte.dirty.v1',
 };
 const RK_REFRESH_MS = 6 * 3600 * 1000;       // höchstens alle 6 h neu bei GitHub nachsehen
-const RK_V = 90;                             // für ?v= der Leaflet-Dateien
+const RK_V = 91;                             // für ?v= der Leaflet-Dateien
 
 // Farben aus der Zeichnung (Radkarte.pdf, Stiftfarben in GoodNotes); Heatmap Rad rot (v89, Wunsch des Nutzers: grau war nicht zu sehen)
 const RK_COL = {
@@ -102,9 +102,21 @@ async function rkLoad({ force = false } = {}) {
 }
 
 /* ---------- Änderungen aus Milon (aenderungen.json) ---------- */
-function rkAend() {
+/* Änderungen zusätzlich im Speicher der Seite (rkAendMem): Geht ein Schreiben in den Gerätespeicher verloren oder
+   überschreibt ein anderes Fenster/Tab den Eintrag mit einem älteren Stand, bleibt nichts verloren – gelesen wird immer
+   die Vereinigung (je id das neueste updatedAt). Anlass: entfernte Strecke tauchte beim Entfernen der nächsten wieder
+   auf (Nutzer 14.12.2026, am PC nicht nachstellbar). */
+let rkAendMem = null;
+let rkSyncState = { saved: null, ok: null, err: '' };
+function rkAendStored() {
   const a = store.get(RK_KEYS.aend, null);
   return a && Array.isArray(a.strassen) ? a : { app: 'milon-radkarte', version: 1, strassen: [], punkte: [] };
+}
+function rkAend() {
+  const s = rkAendStored();
+  if (!rkAendMem) return s;
+  const m = rkMergeAend(rkAendMem, s);
+  return { ...m, strassen: m.strassen.map((x) => ({ ...x })), punkte: m.punkte.map((x) => ({ ...x })) };
 }
 function rkMergeList(a = [], b = []) {
   const by = new Map();
@@ -119,8 +131,12 @@ function rkMergeAend(local, remote) {
 }
 const rkAendKey = (a) => JSON.stringify([a?.strassen || [], a?.punkte || []].map((l) => l.map((x) => [x.id, x.updatedAt]).sort()));
 function rkSaveAend(a) {
-  store.set(RK_KEYS.aend, a);
+  rkAendMem = rkMergeAend(rkAendMem, a);
+  const ok = store.set(RK_KEYS.aend, rkAendMem);
+  const back = rkAendStored();
+  rkSyncState.saved = ok && rkAendKey(rkMergeAend(back, rkAendMem)) === rkAendKey(back);   // wirklich alles im Gerätespeicher?
   store.set(RK_KEYS.dirty, true);
+  rkSetSyncNote();
   clearTimeout(rkSyncTimer);
   rkSyncTimer = setTimeout(() => rkSyncAend().then((ch) => { if (ch) rkDrawData(); }), 1500);
 }
@@ -135,16 +151,35 @@ async function rkSyncAend() {
       local, merge: rkMergeAend, equals: (x, y) => rkAendKey(x) === rkAendKey(y), message: 'Milon: Radkarte',
     });
     const merged = rkMergeAend(rkAend(), res.data);   // während des Abgleichs Gespeichertes nicht verlieren
+    rkAendMem = merged;
     store.set(RK_KEYS.aend, merged);
-    if (rkAendKey(merged) === rkAendKey(res.data)) store.set(RK_KEYS.dirty, false);
-    rkSetSyncNote('');
+    const done = rkAendKey(merged) === rkAendKey(res.data);
+    if (done) store.set(RK_KEYS.dirty, false);
+    rkSyncState.ok = done ? new Date() : null; rkSyncState.err = '';
+    rkSetSyncNote();
     return rkAendKey(merged) !== before;
   } catch (e) {
-    rkSetSyncNote('Änderung gespeichert, Abgleich folgt (offline?).');
+    rkSyncState.ok = null; rkSyncState.err = e?.message || String(e);
+    rkSetSyncNote();
+    clearTimeout(rkSyncTimer);
+    rkSyncTimer = setTimeout(() => { if (location.hash.startsWith('#/radkarte')) rkSyncAend().then((ch) => { if (ch) rkDrawData(); }); }, 20000);
     return false;
   }
 }
-function rkSetSyncNote(t) { const el = document.getElementById('rk-syncnote'); if (el) el.textContent = t; }
+/** Zeile unter der Karte: wie viele Änderungen auf dem Gerät liegen und ob sie bei GitHub angekommen sind. */
+function rkSetSyncNote() {
+  const el = document.getElementById('rk-syncnote');
+  if (!el) return;
+  const a = rkAend();
+  const n = a.strassen.length + a.punkte.length;
+  if (!n && rkSyncState.saved === null) { el.textContent = ''; return; }
+  const parts = [`${n} ${n === 1 ? 'Änderung' : 'Änderungen'} auf diesem Gerät`];
+  if (rkSyncState.saved === false) parts.push('Achtung: Gerätespeicher hat nicht alles übernommen');
+  if (rkSyncState.err) parts.push(`Abgleich mit GitHub fehlgeschlagen (${rkSyncState.err}) – neuer Versuch in 20 s`);
+  else if (store.get(RK_KEYS.dirty, false)) parts.push('Abgleich mit GitHub folgt');
+  else if (rkSyncState.ok) parts.push(`mit GitHub abgeglichen ${rkSyncState.ok.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`);
+  el.textContent = parts.join(' · ') + '.';
+}
 
 /* ---------- Leaflet erst bei Bedarf laden ---------- */
 function rkLoadLeaflet() {
@@ -297,7 +332,7 @@ function rkBuildMap() {
     rkLine(rkDecode(h.p), { color: RK_COL[id], weight: 3, opacity: 0.25, interactive: false }).addTo(rkG(id));
   }
   for (const l of rkData.strassen.laufen || []) {
-    rkLine(rkDecode(l.p), { color: RK_COL.laufen, weight: 3, dashArray: '2 5', opacity: 0.9 }).bindPopup(rkPopup({ lauf: true, m: l.m })).addTo(rkG('laufen'));
+    rkLine(rkDecode(l.p), { color: RK_COL.laufen, weight: 3, dashArray: '2 5', opacity: 0.9 }).on('click', rkLayerClick(rkPopup({ lauf: true, m: l.m }))).addTo(rkG('laufen'));
   }
   for (const z of rkData.punkte?.zeichen || []) {
     const id = z.k === 'bergauf' ? 'bergauf' : 'notizen';
@@ -317,6 +352,16 @@ function rkBuildMap() {
   rkMap.on('click', rkOnMapClick);
   rkMap.on('popupopen', () => { if (rkEdit.mode !== 'view') rkMap.closePopup(); });
 }
+/** Klick auf eine Linie: beim Ansehen das Info-Fenster, beim Bearbeiten wie ein Tipp auf die Karte.
+ *  (v90 hatte bindPopup: das hält den Klick an, die Karte bekam ihn nicht – eine bewertete Straße ließ sich nicht
+ *  direkt antippen, nur knapp daneben; gemeldet vom Nutzer 14.12.2026.) */
+function rkLayerClick(html) {
+  return (e) => {
+    if (rkEdit.mode !== 'view') return;               // Bearbeiten: der Klick läuft weiter an die Karte (rkOnMapClick)
+    L.DomEvent.stop(e);
+    rkMap.openPopup(html, e.latlng);
+  };
+}
 function rkG(id) { return (rkGroups[id] ||= L.layerGroup()); }
 function rkLine(pts, opt) { return L.polyline(pts, { renderer: rkMap.rkRenderer, ...opt }); }
 
@@ -331,19 +376,19 @@ function rkDrawData() {
   for (const q of RK_QUAL) {
     for (const it of eff.items) {
       if (it.b !== q) continue;
-      rkLine(rkDecode(it.p), { color: RK_COL[q], weight: 5, opacity: 0.95 }).bindPopup(rkPopup(it)).addTo(rkG(it.u ? 'unsicher_q_' + q : q));
+      rkLine(rkDecode(it.p), { color: RK_COL[q], weight: 5, opacity: 0.95 }).on('click', rkLayerClick(rkPopup(it))).addTo(rkG(it.u ? 'unsicher_q_' + q : q));
     }
   }
   for (const z of ['pflaster', 'radweg', 'tt']) {
     for (const it of eff.items) {
       if (!(it.z || []).includes(z)) continue;
       const opt = z === 'tt' ? { color: RK_COL.tt, weight: 3, dashArray: '9 6' } : { color: RK_COL[z], weight: 9, opacity: 0.7 };
-      rkLine(rkDecode(it.p), opt).bindPopup(rkPopup(it)).addTo(rkG(it.u ? 'unsicher_z_' + z : z));
+      rkLine(rkDecode(it.p), opt).on('click', rkLayerClick(rkPopup(it))).addTo(rkG(it.u ? 'unsicher_z_' + z : z));
     }
   }
   for (const it of eff.items) {
     if (!it.u) continue;
-    rkLine(rkDecode(it.p), { color: '#444', weight: 2, dashArray: '4 6', opacity: 0.9 }).bindPopup(rkPopup(it)).addTo(rkG('unsicher'));
+    rkLine(rkDecode(it.p), { color: '#444', weight: 2, dashArray: '4 6', opacity: 0.9 }).on('click', rkLayerClick(rkPopup(it))).addTo(rkG('unsicher'));
   }
   for (const p of eff.pts) {
     const grp = p.k === 'x' ? 'x' : p.k === 'bergauf' ? 'pts_bergauf' : 'pts_notiz';
@@ -352,6 +397,7 @@ function rkDrawData() {
   rkApplyLayers();
   const info = document.getElementById('rk-info');
   if (info) info.innerHTML = rkInfoHtml();
+  rkSetSyncNote();
 }
 function rkPointMarker(p) {
   const src = p.src === 'milon' ? `in Milon eingetragen${p.updatedAt ? ` am ${new Date(p.updatedAt).toLocaleDateString('de-DE')}` : ''}` : p.k === 'x' ? 'rotes X aus der Zeichnung – meist beginnt hier Schotter' : 'Notiz aus der Zeichnung, abgeschrieben von Claude';
@@ -364,8 +410,12 @@ function rkPointMarker(p) {
   const title = p.k === 'x' ? 'Meiden' : p.k === 'bergauf' ? 'Bergauf' : (p.t || 'Notiz');
   const body = p.k === 'notiz' ? '' : p.t ? `<div>${esc(p.t)}</div>` : '';
   return L.marker([p.lat, p.lon], { icon, rkPt: p })
-    .bindPopup(`<div class="rk-pop"><b>${esc(title)}</b>${body}${p.h ? `<div class="rk-pop-s">${esc(p.h)}</div>` : ''}<div class="rk-pop-s">${esc(src)}</div></div>`)
-    .on('click', (e) => { if (rkEdit.mode === 'punkt') { L.DomEvent.stop(e); rkEditPoint(p); } });
+    .on('click', (e) => {
+      L.DomEvent.stop(e);                               // Marker geben Klicks nie an die Karte weiter
+      if (rkEdit.mode === 'punkt') rkEditPoint(p);
+      else if (rkEdit.mode === 'strecke') rkOnMapClick({ latlng: e.latlng });
+      else rkMap.openPopup(`<div class="rk-pop"><b>${esc(title)}</b>${body}${p.h ? `<div class="rk-pop-s">${esc(p.h)}</div>` : ''}<div class="rk-pop-s">${esc(src)}</div></div>`, [p.lat, p.lon]);
+    });
 }
 
 function rkApplyLayers() {
