@@ -13,7 +13,7 @@ const RK_REFRESH_MS = 6 * 3600 * 1000;       // höchstens alle 6 h neu bei GitH
 const RK_COL = {
   sehr_gut: '#2eff00', gut: '#b0ff00', naja: '#00a300', viel_los: '#ffff26', unbekannt: '#249cff',
   tt: '#ff59c4', pflaster: '#a33d00', radweg: '#03458f', x: '#ff2921', bergauf: '#ffa612', notiz: '#17d9ff',
-  laufen: '#7a00d0', heat_rad: '#1e1c19',
+  laufen: '#7a00d0', heat_rad: '#d1002f',
 };
 const RK_NAME = {
   sehr_gut: 'Sehr gut', gut: 'Gut', naja: 'Naja', viel_los: 'Viel los', unbekannt: 'Unbekannt (??)',
@@ -92,11 +92,11 @@ function rkLoadLeaflet() {
   return new Promise((resolve, reject) => {
     if (!document.querySelector('link[data-rk]')) {
       const css = document.createElement('link');
-      css.rel = 'stylesheet'; css.href = 'vendor/leaflet/leaflet.css?v=88'; css.dataset.rk = '1';
+      css.rel = 'stylesheet'; css.href = 'vendor/leaflet/leaflet.css?v=89'; css.dataset.rk = '1';
       document.head.appendChild(css);
     }
     const s = document.createElement('script');
-    s.src = 'vendor/leaflet/leaflet.js?v=88';
+    s.src = 'vendor/leaflet/leaflet.js?v=89';
     s.onload = () => resolve();
     s.onerror = () => reject(new Error('Kartenbibliothek nicht geladen'));
     document.head.appendChild(s);
@@ -192,7 +192,7 @@ function rkBuildMap() {
   // Heatmap (unten)
   for (const h of rkData.heatmap?.items || []) {
     const id = h.s === 'lauf' ? 'heat_lauf' : 'heat_rad';
-    line(rkDecode(h.p), { color: RK_COL[id], weight: 3, opacity: 0.1, interactive: false }).addTo(g(id));
+    line(rkDecode(h.p), { color: RK_COL[id], weight: 3, opacity: 0.25, interactive: false }).addTo(g(id));
   }
   for (const l of rkData.strassen.laufen || []) {
     line(rkDecode(l.p), { color: RK_COL.laufen, weight: 3, dashArray: '2 5', opacity: 0.9 }).bindPopup(rkPopup({ lauf: true, m: l.m })).addTo(g('laufen'));
