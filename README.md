@@ -70,6 +70,7 @@ Tagesdaten-Zwischenspeicher: `milon.health.cache.v1` (daily.json), `milon.health
 | `health/abend.json` | GitHub Action | | Auswertung Abend ↔ Nacht danach (`training/abend.py`) – App liest nur |
 | `training/weekly.json` | Auswertung | | Trainingswoche (Stunden, Erkenntnisse, Sportarten, Erholung) und `next` = Vorschau auf die nächste Woche aus dem Trainingsplan (Einheiten pro Tag, Abweichungen vom Original) – App liest nur |
 | `health/daily.json`, `health/history.json` | GitHub Action | | Tagesdaten für *Heute*: Einschätzung, 8 Kacheln, Woche, Wettkämpfe; Verläufe der letzten 400 Tage. Aufbau im README des Daten-Repositorys – App liest nur |
+| `radkarte/strassen.json`, `punkte.json`, `heatmap.json` | Claude / Skript | | Radkarte (`#/radkarte`, v88): bewertete Straßenabschnitte, X/Notizen, Heatmap – App liest nur (Bearbeiten folgt) |
 | `training/values.json` | ✓ | | Werte: `groups[].items[]` mit `unit`, `kind` (`number`/`pace`/`time`), `better`, `entries[]` (`date`, optional `event` = Wettkampf/Einheit und `note`); Gruppe mit `pr: true` = Bestwerte (Verbesserung statt Trendpfeil). Linie mit echten Werten, waagerecht nach Datum |
 
 Die Ansagen werden wie die Countdown-Töne über Web Audio abgespielt. Auf iPhone/iPad gibt es im Player einen

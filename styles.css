@@ -1242,3 +1242,36 @@ button.ar-old-row { width: 100%; background: transparent; border-left: 0; border
 .gc-pad > :last-child { margin-bottom: 0; }
 .gc-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
 .gc-pad.gc-btns { padding-top: 10px; border-top: 1px solid var(--hair); margin: 0; }
+
+/* ---------- Radkarte (v88, radkarte.js) – Linienfarben = Farben der Zeichnung des Nutzers, nur auf der Karte ---------- */
+.rk-wrap { position: relative; margin-bottom: 12px; }
+.rk-map { height: calc(100dvh - 190px - var(--safe-bottom)); min-height: 360px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--tile); z-index: 0; }
+.rk-wait { display: grid; place-items: center; height: 100%; padding: 20px; text-align: center; }
+.rk-bg { position: absolute; top: 10px; right: 10px; z-index: 500; }
+.rk-legend { padding: 14px; margin-bottom: 12px; }
+.rk-layers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.rk-layer { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 999px;
+  background: transparent; color: var(--ink); font: inherit; font-size: .85rem; text-align: left; cursor: pointer; opacity: .45; }
+.rk-layer.is-on { opacity: 1; }
+.rk-lt { flex: 1; min-width: 0; font-weight: 600; line-height: 1.2; }
+.rk-ls { display: block; color: var(--text-2); font-family: var(--mono); font-size: 11px; font-weight: 400; white-space: nowrap; }
+.rk-sw { flex: none; width: 22px; height: 6px; border-radius: 3px; background: var(--c); box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); }
+.rk-sw-thick { height: 10px; opacity: .8; }
+.rk-sw-dash { background: repeating-linear-gradient(90deg, var(--c) 0 7px, transparent 7px 11px); box-shadow: none; height: 4px; }
+.rk-sw-dot { background: repeating-linear-gradient(90deg, var(--c) 0 3px, transparent 3px 7px); box-shadow: none; height: 4px; }
+.rk-sw-heat { height: 12px; opacity: .35; box-shadow: none; }
+.rk-sw-x { width: 22px; height: 22px; background: none; box-shadow: none; position: relative; }
+.rk-sw-x::before { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--c); font-weight: 700; font-size: 16px; }
+.rk-foot { margin: 12px 0 0; }
+.rk-x { color: #ff2921; font: 700 20px/24px var(--sans); text-align: center; text-shadow: 0 0 2px #fff, 0 0 2px #fff; }
+.rk-note span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid #17d9ff;
+  color: #1e1c19; font: italic 600 13px/1 var(--serif); }
+.rk-pop { font: 14px/1.4 var(--sans); color: #1e1c19; min-width: 150px; }
+.rk-pop-b { display: inline-block; padding-left: 16px; position: relative; font-size: 15px; }
+.rk-pop-b::before { content: ''; position: absolute; left: 0; top: 50%; width: 11px; height: 11px; margin-top: -6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px rgba(0, 0, 0, .3); }
+.rk-pop-s { color: #625c53; font-size: 12.5px; margin-top: 2px; }
+.rk-pop-s.bad { color: #a9443a; }
+.rk-page .leaflet-popup-content-wrapper { border-radius: 12px; box-shadow: none; border: 1px solid #1e1c19; }
+.rk-page .leaflet-popup-tip { box-shadow: none; border: 1px solid #1e1c19; }
+.rk-page .leaflet-bar { border: 1.5px solid #1e1c19; box-shadow: none; border-radius: 12px; overflow: hidden; }
+.rk-page .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }

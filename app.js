@@ -1199,6 +1199,9 @@ function route({ keepScroll = false } = {}) {
     case 'garmin':
       renderGarmin(); // garmin.js
       return;
+    case 'radkarte':
+      renderRadkarte(); // radkarte.js
+      return;
     case 'werte':
       renderWerte();
       return;
@@ -2033,6 +2036,7 @@ app.addEventListener('click', async (e) => {
   if (act.startsWith('ab-')) { handleAbendAction(act, el); return; } // abend.js
   if (act.startsWith('ar-')) { handleArAction(act, el); return; } // ausruestung.js
   if (act.startsWith('gc-')) { handleGarminAction(act); return; } // garmin.js
+  if (act.startsWith('rk-')) { handleRkAction(act, el); return; } // radkarte.js
   if (act === 'set-gymday') {
     const day = Number(el.dataset.day);
     const cur = new Set(Array.isArray(cfg.gymDays) ? cfg.gymDays : APP_DEFAULTS.gymDays);
