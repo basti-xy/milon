@@ -1247,7 +1247,26 @@ button.ar-old-row { width: 100%; background: transparent; border-left: 0; border
 .rk-wrap { position: relative; margin-bottom: 12px; }
 .rk-map { height: calc(100dvh - 190px - var(--safe-bottom)); min-height: 360px; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--tile); z-index: 0; }
 .rk-wait { display: grid; place-items: center; height: 100%; padding: 20px; text-align: center; }
-.rk-bg { position: absolute; top: 10px; right: 10px; z-index: 500; }
+.rk-ctl { position: absolute; top: 10px; right: 10px; z-index: 500; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.rk-ctl .seg { pointer-events: auto; box-shadow: 0 0 0 1px rgba(30, 28, 25, .15); }
+.rk-ctl .seg button { min-height: 38px; padding: 0 12px; }
+.rk-map.is-edit { cursor: crosshair; }
+.rk-map.is-edit .leaflet-interactive { cursor: crosshair; }
+.rk-panel { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 600; max-height: 55%; overflow: auto; padding: 12px 14px;
+  background: var(--tile); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; overscroll-behavior: contain; }
+.rk-panel[hidden] { display: none; }
+@media (min-width: 768px) { .rk-panel { left: auto; width: 420px; } }
+.rk-ph { margin-bottom: 8px; }
+.rk-hint { margin: 0 0 8px; }
+.rk-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.rk-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 12px; border: 1.5px solid var(--ink); border-radius: 999px;
+  background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.rk-chip i { width: 14px; height: 6px; border-radius: 3px; background: var(--c); box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); }
+.rk-chip.is-on { background: var(--ink); color: var(--paper); }
+.rk-in { width: 100%; min-height: 46px; margin: 0 0 10px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--fill); color: var(--ink); font: inherit; font-size: 16px; }
+.rk-dir { align-items: center; margin-bottom: 8px; }
+.rk-dir .btn { flex: 0 0 auto; }
+.rk-up svg { width: 26px; height: 26px; display: block; }
 .rk-legend { padding: 14px; margin-bottom: 12px; }
 .rk-layers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .rk-layer { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 6px 12px; border: 1.5px solid var(--ink); border-radius: 999px;
@@ -1275,3 +1294,12 @@ button.ar-old-row { width: 100%; background: transparent; border-left: 0; border
 .rk-page .leaflet-popup-tip { box-shadow: none; border: 1px solid #1e1c19; }
 .rk-page .leaflet-bar { border: 1.5px solid #1e1c19; box-shadow: none; border-radius: 12px; overflow: hidden; }
 .rk-page .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }
+@media (max-width: 767px) {
+  .rk-panel { max-height: 46%; padding: 10px 12px; }
+  .rk-chips { gap: 5px; margin-bottom: 6px; }
+  .rk-chip { min-height: 36px; padding: 0 10px; font-size: 13px; }
+  .rk-ph .small { font-size: 12.5px; }
+  .rk-in { min-height: 42px; margin-bottom: 8px; }
+}
+.rk-panel > .btn-row:last-child { position: sticky; bottom: -12px; margin: 0 -14px -12px; padding: 8px 14px 12px; background: var(--tile); border-top: 1px solid var(--hair); }
+.rk-panel .btn-row .btn { flex: 1 1 90px; }

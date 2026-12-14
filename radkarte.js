@@ -1,15 +1,23 @@
-/* Radkarte (v88, Idee des Nutzers 14.12.2026): bewertete Straßen zum Rennradfahren, Heatmap, Notizen.
- * Schritt 2a = nur ansehen. Daten liegen privat im Daten-Repository unter radkarte/ (strassen.json, punkte.json, heatmap.json),
- * erste Befüllung aus seiner Zeichnung (Radkarte.pdf, von Claude auf die Straßen eingerastet). Im Code stehen keine Orte.
- * Farben = genau die Farben seiner Zeichnung (Entscheidung des Nutzers 14.12.2026), Laufen lila und ohne Bewertung.
+/* Radkarte (Idee des Nutzers 14.12.2026): bewertete Straßen zum Rennradfahren, Heatmap, Notizen.
+ * v88/v89 = ansehen, v90 = bearbeiten (Schritt 2b). Daten liegen privat im Daten-Repository unter radkarte/:
+ *   strassen.json, punkte.json  – Stand aus seiner Zeichnung (Radkarte.pdf, von Claude auf die Straßen eingerastet), schreibt Claude
+ *   aenderungen.json            – Änderungen aus Milon (ganze Netz-Abschnitte und Punkte), je id gewinnt das neueste updatedAt
+ *   netz/index.json + netz/<lat10>_<lon10>.json – Straßennetz (OSM) von Kreuzung zu Kreuzung, für Antippen und Wegsuche
+ *   heatmap.json                – alle Fahrten/Läufe draußen (alle 2 Wochen von Claude neu gebaut)
+ * Im Code stehen keine Orte. Farben = genau die Farben seiner Zeichnung (Entscheidung des Nutzers 14.12.2026), Laufen lila ohne Bewertung.
  * Leaflet 1.9.4 liegt unter vendor/leaflet und wird erst beim Öffnen der Seite geladen. */
 
-const RK_FILES = { strassen: 'radkarte/strassen.json', punkte: 'radkarte/punkte.json', heatmap: 'radkarte/heatmap.json' };
+const RK_FILES = { strassen: 'radkarte/strassen.json', punkte: 'radkarte/punkte.json', heatmap: 'radkarte/heatmap.json', netz: 'radkarte/netz/index.json' };
+const RK_AEND_PATH = 'radkarte/aenderungen.json';
 const RK_CACHE = 'milon-radkarte';            // eigener Speicher – der Service Worker löscht nur milon-v…
-const RK_KEYS = { ebenen: 'milon.radkarte.ebenen.v1', view: 'milon.radkarte.view.v1', bg: 'milon.radkarte.bg.v1', checked: 'milon.radkarte.checked.v1' };
+const RK_KEYS = {
+  ebenen: 'milon.radkarte.ebenen.v1', view: 'milon.radkarte.view.v1', bg: 'milon.radkarte.bg.v1', checked: 'milon.radkarte.checked.v1',
+  aend: 'milon.radkarte.aenderungen.v1', dirty: 'milon.radkarte.dirty.v1',
+};
 const RK_REFRESH_MS = 6 * 3600 * 1000;       // höchstens alle 6 h neu bei GitHub nachsehen
+const RK_V = 90;                             // für ?v= der Leaflet-Dateien
 
-// Farben aus der Zeichnung (Radkarte.pdf, Stiftfarben in GoodNotes)
+// Farben aus der Zeichnung (Radkarte.pdf, Stiftfarben in GoodNotes); Heatmap Rad rot (v89, Wunsch des Nutzers: grau war nicht zu sehen)
 const RK_COL = {
   sehr_gut: '#2eff00', gut: '#b0ff00', naja: '#00a300', viel_los: '#ffff26', unbekannt: '#249cff',
   tt: '#ff59c4', pflaster: '#a33d00', radweg: '#03458f', x: '#ff2921', bergauf: '#ffa612', notiz: '#17d9ff',
@@ -42,13 +50,21 @@ const RK_LAYERS = [
   ['heat_lauf', 'Heatmap Laufen', RK_COL.laufen, 'heat', false],
 ];
 const RK_QUAL = ['unbekannt', 'viel_los', 'naja', 'gut', 'sehr_gut'];   // Zeichenreihenfolge: gute Straßen oben
+const RK_RATE = ['sehr_gut', 'gut', 'naja', 'viel_los', 'unbekannt'];   // Reihenfolge im Bearbeiten-Feld
+const RK_EXTRA = ['tt', 'pflaster', 'radweg'];
+const RK_PT_NAME = { x: 'Meiden (X)', notiz: 'Notiz', bergauf: 'Bergauf' };
+// Wegsuche: Umweg-Faktor je Straßenart (h aus netz/: p Haupt-, s Staats-, t Kreisstraße, u Neben-, r Wohnstraße, c Radweg,
+// a asphaltierter Wirtschaftsweg, x sonstiger Weg) – Annahme Claude 14.12.2026: lieber Straße als Feldweg, große Straßen etwas meiden
+const RK_COST = { p: 1.25, s: 1.1, t: 1, u: 1, r: 1.05, c: 1.05, a: 1.15, x: 2.5 };
 
 let rkMap = null;
 let rkGroups = {};
 let rkBase = null;
-let rkData = { strassen: null, punkte: null, heatmap: null };
+let rkData = { strassen: null, punkte: null, heatmap: null, netz: null };
 let rkStatus = '';
-let rkLoading = null;
+let rkNet = { version: '', tiles: new Map(), links: new Map(), adj: new Map(), loading: new Map() };
+let rkEdit = { mode: 'view', sel: [], pt: null, form: null };
+let rkSyncTimer = 0;
 
 /* ---------- Daten: zuerst aus dem Gerätespeicher, dann bei GitHub nachsehen ---------- */
 async function rkCacheGet(name) {
@@ -80,11 +96,55 @@ async function rkLoad({ force = false } = {}) {
       await rkCachePut(k, r.data);
     }
     store.set(RK_KEYS.checked, Date.now());
-    rkStatus = '';
   } catch (e) {
     rkStatus = have ? 'Offline – gespeicherter Stand.' : `Radkarte nicht geladen: ${e.message || e}`;
   }
 }
+
+/* ---------- Änderungen aus Milon (aenderungen.json) ---------- */
+function rkAend() {
+  const a = store.get(RK_KEYS.aend, null);
+  return a && Array.isArray(a.strassen) ? a : { app: 'milon-radkarte', version: 1, strassen: [], punkte: [] };
+}
+function rkMergeList(a = [], b = []) {
+  const by = new Map();
+  for (const x of [...a, ...b]) {
+    const cur = by.get(x.id);
+    if (!cur || String(x.updatedAt || '') > String(cur.updatedAt || '')) by.set(x.id, x);
+  }
+  return [...by.values()].sort((x, y) => String(x.id).localeCompare(String(y.id)));
+}
+function rkMergeAend(local, remote) {
+  return { app: 'milon-radkarte', version: 1, strassen: rkMergeList(local?.strassen, remote?.strassen), punkte: rkMergeList(local?.punkte, remote?.punkte) };
+}
+const rkAendKey = (a) => JSON.stringify([a?.strassen || [], a?.punkte || []].map((l) => l.map((x) => [x.id, x.updatedAt]).sort()));
+function rkSaveAend(a) {
+  store.set(RK_KEYS.aend, a);
+  store.set(RK_KEYS.dirty, true);
+  clearTimeout(rkSyncTimer);
+  rkSyncTimer = setTimeout(() => rkSyncAend().then((ch) => { if (ch) rkDrawData(); }), 1500);
+}
+/** Abgleich mit dem Daten-Repository; true = von anderen Geräten kam etwas dazu. */
+async function rkSyncAend() {
+  const c = GHSync.getConfig();
+  if (!c || navigator.onLine === false) return false;
+  const local = rkAend();
+  const before = rkAendKey(local);
+  try {
+    const res = await GHSync.syncFile(RK_AEND_PATH, {
+      local, merge: rkMergeAend, equals: (x, y) => rkAendKey(x) === rkAendKey(y), message: 'Milon: Radkarte',
+    });
+    const merged = rkMergeAend(rkAend(), res.data);   // während des Abgleichs Gespeichertes nicht verlieren
+    store.set(RK_KEYS.aend, merged);
+    if (rkAendKey(merged) === rkAendKey(res.data)) store.set(RK_KEYS.dirty, false);
+    rkSetSyncNote('');
+    return rkAendKey(merged) !== before;
+  } catch (e) {
+    rkSetSyncNote('Änderung gespeichert, Abgleich folgt (offline?).');
+    return false;
+  }
+}
+function rkSetSyncNote(t) { const el = document.getElementById('rk-syncnote'); if (el) el.textContent = t; }
 
 /* ---------- Leaflet erst bei Bedarf laden ---------- */
 function rkLoadLeaflet() {
@@ -92,11 +152,11 @@ function rkLoadLeaflet() {
   return new Promise((resolve, reject) => {
     if (!document.querySelector('link[data-rk]')) {
       const css = document.createElement('link');
-      css.rel = 'stylesheet'; css.href = 'vendor/leaflet/leaflet.css?v=89'; css.dataset.rk = '1';
+      css.rel = 'stylesheet'; css.href = `vendor/leaflet/leaflet.css?v=${RK_V}`; css.dataset.rk = '1';
       document.head.appendChild(css);
     }
     const s = document.createElement('script');
-    s.src = 'vendor/leaflet/leaflet.js?v=89';
+    s.src = `vendor/leaflet/leaflet.js?v=${RK_V}`;
     s.onload = () => resolve();
     s.onerror = () => reject(new Error('Kartenbibliothek nicht geladen'));
     document.head.appendChild(s);
@@ -118,6 +178,19 @@ function rkDecode(str) {
   }
   return out;
 }
+function rkEncode(pts) {
+  let out = '', pa = 0, po = 0;
+  for (const [la, lo] of pts) {
+    const a = Math.round(la * 1e5), o = Math.round(lo * 1e5);
+    for (let v of [a - pa, o - po]) {
+      v = v < 0 ? ~(v << 1) : v << 1;
+      while (v >= 0x20) { out += String.fromCharCode((0x20 | (v & 0x1f)) + 63); v >>= 5; }
+      out += String.fromCharCode(v + 63);
+    }
+    pa = a; po = o;
+  }
+  return out;
+}
 
 function rkKm(m) { return (m / 1000).toLocaleString('de-DE', { maximumFractionDigits: m < 10000 ? 1 : 0 }); }
 function rkOn() {
@@ -127,24 +200,50 @@ function rkOn() {
   return on;
 }
 
+/* ---------- Wirksamer Stand: Zeichnung + Änderungen aus Milon ---------- */
+function rkEffective() {
+  const a = rkAend();
+  const changedLinks = new Map(a.strassen.map((x) => [x.id, x]));
+  const base = (rkData.strassen?.items || []).filter((it) => !changedLinks.has(it.l || it.id));
+  const own = a.strassen.filter((x) => !x.deleted && (x.b || (x.z || []).length || x.n));
+  const ptChanged = new Map(a.punkte.map((x) => [x.id, x]));
+  const p = rkData.punkte || {};
+  const pts = [
+    ...(p.x || []).filter((x) => !ptChanged.has(x.id)).map((x) => ({ ...x, k: 'x' })),
+    ...(p.texte || []).filter((x) => !ptChanged.has(x.id)).map((x) => ({ ...x, k: 'notiz' })),
+    ...a.punkte.filter((x) => !x.deleted),
+  ];
+  return { items: [...base, ...own], pts };
+}
+
 /* ---------- Seite ---------- */
 function renderRadkarte() {
   if (rkMap) { rkMap.remove(); rkMap = null; }
+  rkEdit = { mode: 'view', sel: [], pt: null, form: null };
   const bg = store.get(RK_KEYS.bg, 'karte');
   app.innerHTML = `<div class="page page-wide rk-page">${topbar({ backHref: '#/training', title: 'Radkarte' })}
     <div class="rk-wrap">
       <div id="rk-map" class="rk-map" aria-label="Karte"><div class="rk-wait small muted">Karte wird geladen …</div></div>
-      <div class="seg rk-bg" role="group" aria-label="Hintergrund">
-        <button data-act="rk-bg" data-bg="karte" class="${bg === 'karte' ? 'is-on' : ''}">Karte</button>
-        <button data-act="rk-bg" data-bg="satellit" class="${bg === 'satellit' ? 'is-on' : ''}">Satellit</button>
+      <div class="rk-ctl">
+        <div class="seg rk-bg" role="group" aria-label="Hintergrund">
+          <button data-act="rk-bg" data-bg="karte" class="${bg === 'karte' ? 'is-on' : ''}">Karte</button>
+          <button data-act="rk-bg" data-bg="satellit" class="${bg === 'satellit' ? 'is-on' : ''}">Satellit</button>
+        </div>
+        <div class="seg rk-mode" role="group" aria-label="Bearbeiten">
+          <button data-act="rk-mode" data-mode="view" class="is-on">Ansehen</button>
+          <button data-act="rk-mode" data-mode="strecke">Strecke</button>
+          <button data-act="rk-mode" data-mode="punkt">Punkt</button>
+        </div>
       </div>
+      <div id="rk-panel" class="rk-panel" hidden></div>
     </div>
     <div id="rk-info"></div>
   </div>`;
   const myHash = location.hash;
-  rkLoading = Promise.all([rkLoadLeaflet(), rkLoad()]).then(() => {
+  Promise.all([rkLoadLeaflet(), rkLoad()]).then(() => {
     if (location.hash !== myHash) return;
     rkBuildMap();
+    if (GHSync.getConfig()) rkSyncAend().then((ch) => { if (ch && location.hash === myHash) rkDrawData(); });
   }).catch((e) => {
     const el = document.getElementById('rk-map');
     if (el) el.innerHTML = `<div class="rk-wait small muted">${esc(e.message || e)}</div>`;
@@ -153,96 +252,120 @@ function renderRadkarte() {
 
 function rkInfoHtml() {
   const on = rkOn();
-  const s = rkData.strassen;
+  const eff = rkEffective();
   const km = {};
-  for (const it of s?.items || []) {
+  for (const it of eff.items) {
     if (it.b) km[it.b] = (km[it.b] || 0) + it.m;
     for (const z of it.z || []) km[z] = (km[z] || 0) + it.m;
     if (it.u) km.unsicher = (km.unsicher || 0) + it.m;
   }
-  const lauf = (s?.laufen || []).reduce((a, x) => a + x.m, 0);
+  const lauf = (rkData.strassen?.laufen || []).reduce((a, x) => a + x.m, 0);
   if (lauf) km.laufen = lauf;
   const hm = rkData.heatmap?.items || [];
-  const cnt = { heat_rad: hm.filter((x) => x.s === 'rad').length, heat_lauf: hm.filter((x) => x.s === 'lauf').length, x: rkData.punkte?.x?.length || 0 };
+  const cnt = { heat_rad: hm.filter((x) => x.s === 'rad').length, heat_lauf: hm.filter((x) => x.s === 'lauf').length, x: eff.pts.filter((x) => x.k === 'x').length };
   const rows = RK_LAYERS.map(([id, title, col, kind]) => {
     const sub = km[id] ? `${rkKm(km[id])} km` : cnt[id] ? `${cnt[id]}${id === 'heat_rad' ? ' Fahrten' : id === 'heat_lauf' ? ' Läufe' : ''}` : '';
     return `<button class="rk-layer ${on[id] ? 'is-on' : ''}" data-act="rk-layer" data-id="${id}" aria-pressed="${on[id]}">
       <span class="rk-sw rk-sw-${kind}" style="--c:${col}"></span><span class="rk-lt">${esc(title)}${sub ? `<small class="rk-ls">${esc(sub)}</small>` : ''}</span></button>`;
   }).join('');
   const hmDate = rkData.heatmap?.erstellt;
+  const own = rkAend().strassen.filter((x) => !x.deleted).length + rkAend().punkte.filter((x) => !x.deleted).length;
   return `${rkStatus ? `<p class="small bad">${esc(rkStatus)}</p>` : ''}
     <section class="tile rk-legend"><h2 class="section-title">Ebenen</h2><div class="rk-layers">${rows}</div>
-      <p class="small muted rk-foot">Bewertungen aus deiner Zeichnung (Radkarte, auf die Straßen gelegt am 14.12.2026)${hmDate ? ` · Heatmap Stand ${esc(new Date(hmDate).toLocaleDateString('de-DE'))}, wird alle 2 Wochen in der Wochenauswertung erneuert` : ''}.
-      Strecke antippen für Details. Bearbeiten kommt im nächsten Schritt.</p></section>`;
+      <p class="small muted rk-foot">Bewertungen aus deiner Zeichnung (auf die Straßen gelegt am 14.12.2026)${own ? ` und ${own} Änderungen aus Milon` : ''}${hmDate ? ` · Heatmap Stand ${esc(new Date(hmDate).toLocaleDateString('de-DE'))}, wird alle 2 Wochen in der Wochenauswertung erneuert` : ''}.
+      Bearbeiten: oben „Strecke“ oder „Punkt“ wählen. Straßennetz © OpenStreetMap-Mitwirkende.</p>
+      <p class="small muted" id="rk-syncnote"></p></section>`;
 }
 
 function rkBuildMap() {
   const el = document.getElementById('rk-map');
   if (!el) return;
   el.innerHTML = '';
-  document.getElementById('rk-info').innerHTML = rkInfoHtml();
-  if (!rkData.strassen) { el.innerHTML = `<div class="rk-wait small muted">${esc(rkStatus || 'Noch keine Radkarte im Daten-Repository.')}</div>`; return; }
+  if (!rkData.strassen) {
+    el.innerHTML = `<div class="rk-wait small muted">${esc(rkStatus || 'Noch keine Radkarte im Daten-Repository.')}</div>`;
+    document.getElementById('rk-info').innerHTML = rkInfoHtml();
+    return;
+  }
   const view = store.get(RK_KEYS.view, null);
   rkMap = L.map(el, { zoomControl: true, preferCanvas: true, attributionControl: true });
-  const renderer = L.canvas({ tolerance: 10 });
+  rkMap.rkRenderer = L.canvas({ tolerance: 10 });
   rkGroups = {};
-  const g = (id) => (rkGroups[id] ||= L.layerGroup());
-  const line = (pts, opt) => L.polyline(pts, { renderer, ...opt });
-
-  // Heatmap (unten)
+  rkSetBase(store.get(RK_KEYS.bg, 'karte'));
+  // Heatmap und Laufstrecken ändern sich in Milon nicht – einmal zeichnen
   for (const h of rkData.heatmap?.items || []) {
     const id = h.s === 'lauf' ? 'heat_lauf' : 'heat_rad';
-    line(rkDecode(h.p), { color: RK_COL[id], weight: 3, opacity: 0.25, interactive: false }).addTo(g(id));
+    rkLine(rkDecode(h.p), { color: RK_COL[id], weight: 3, opacity: 0.25, interactive: false }).addTo(rkG(id));
   }
   for (const l of rkData.strassen.laufen || []) {
-    line(rkDecode(l.p), { color: RK_COL.laufen, weight: 3, dashArray: '2 5', opacity: 0.9 }).bindPopup(rkPopup({ lauf: true, m: l.m })).addTo(g('laufen'));
+    rkLine(rkDecode(l.p), { color: RK_COL.laufen, weight: 3, dashArray: '2 5', opacity: 0.9 }).bindPopup(rkPopup({ lauf: true, m: l.m })).addTo(rkG('laufen'));
   }
-  // Bewertete Straßen nach Qualität, dann Zusätze obendrauf
-  const items = rkData.strassen.items || [];
+  for (const z of rkData.punkte?.zeichen || []) {
+    const id = z.k === 'bergauf' ? 'bergauf' : 'notizen';
+    rkLine(rkDecode(z.p), { color: z.c, weight: Math.max(2, Math.min(4, z.w * 1.4)), opacity: 0.95, interactive: false }).addTo(rkG(id));
+  }
+  rkDrawData();
+  if (view?.c) rkMap.setView(view.c, view.z);
+  else {
+    const all = (rkData.strassen.items || []).flatMap((it) => { const d = rkDecode(it.p); return [d[0], d[d.length - 1]]; });
+    rkMap.fitBounds(L.latLngBounds(all), { padding: [12, 12] });
+  }
+  rkMap.on('moveend', () => {
+    const c = rkMap.getCenter();
+    store.set(RK_KEYS.view, { c: [c.lat, c.lng], z: rkMap.getZoom() });
+    if (rkEdit.mode !== 'view') rkShowNet();
+  });
+  rkMap.on('click', rkOnMapClick);
+  rkMap.on('popupopen', () => { if (rkEdit.mode !== 'view') rkMap.closePopup(); });
+}
+function rkG(id) { return (rkGroups[id] ||= L.layerGroup()); }
+function rkLine(pts, opt) { return L.polyline(pts, { renderer: rkMap.rkRenderer, ...opt }); }
+
+/** Bewertungen und Punkte (veränderlich) neu zeichnen. */
+function rkDrawData() {
+  if (!rkMap) return;
+  const DYN = [...RK_QUAL, ...RK_EXTRA, 'unsicher', 'x', 'pts_notiz', 'pts_bergauf'];
+  for (const id of Object.keys(rkGroups)) {
+    if (DYN.includes(id) || id.startsWith('unsicher_')) { rkGroups[id].clearLayers(); }
+  }
+  const eff = rkEffective();
   for (const q of RK_QUAL) {
-    for (const it of items) {
+    for (const it of eff.items) {
       if (it.b !== q) continue;
-      const pts = rkDecode(it.p);
-      line(pts, { color: RK_COL[q], weight: 5, opacity: 0.95 }).bindPopup(rkPopup(it)).addTo(g(it.u ? 'unsicher_q_' + q : q));
+      rkLine(rkDecode(it.p), { color: RK_COL[q], weight: 5, opacity: 0.95 }).bindPopup(rkPopup(it)).addTo(rkG(it.u ? 'unsicher_q_' + q : q));
     }
   }
   for (const z of ['pflaster', 'radweg', 'tt']) {
-    for (const it of items) {
+    for (const it of eff.items) {
       if (!(it.z || []).includes(z)) continue;
       const opt = z === 'tt' ? { color: RK_COL.tt, weight: 3, dashArray: '9 6' } : { color: RK_COL[z], weight: 9, opacity: 0.7 };
-      line(rkDecode(it.p), opt).bindPopup(rkPopup(it)).addTo(g(it.u ? 'unsicher_z_' + z : z));
+      rkLine(rkDecode(it.p), opt).bindPopup(rkPopup(it)).addTo(rkG(it.u ? 'unsicher_z_' + z : z));
     }
   }
-  // Unsichere Zuordnung: eigene Ebene (gestrichelt grau darüber) – Abschnitte bleiben in ihrer Bewertung sichtbar,
-  // solange „Unsicher“ aus ist; mit „Unsicher“ an kommt die Markierung dazu.
-  for (const it of items) {
+  for (const it of eff.items) {
     if (!it.u) continue;
-    line(rkDecode(it.p), { color: '#444', weight: 2, dashArray: '4 6', opacity: 0.9 }).bindPopup(rkPopup(it)).addTo(g('unsicher'));
+    rkLine(rkDecode(it.p), { color: '#444', weight: 2, dashArray: '4 6', opacity: 0.9 }).bindPopup(rkPopup(it)).addTo(rkG('unsicher'));
   }
-  // Punkte und Zeichen
-  const p = rkData.punkte || {};
-  for (const z of p.zeichen || []) {
-    const id = z.k === 'bergauf' ? 'bergauf' : 'notizen';
-    line(rkDecode(z.p), { color: z.c, weight: Math.max(2, Math.min(4, z.w * 1.4)), opacity: 0.95, interactive: false }).addTo(g(id));
+  for (const p of eff.pts) {
+    const grp = p.k === 'x' ? 'x' : p.k === 'bergauf' ? 'pts_bergauf' : 'pts_notiz';
+    rkPointMarker(p).addTo(rkG(grp));
   }
-  for (const t of p.texte || []) {
-    L.marker([t.lat, t.lon], { icon: L.divIcon({ className: 'rk-note', html: '<span>i</span>', iconSize: [22, 22] }) })
-      .bindPopup(`<div class="rk-pop"><b>${esc(t.t)}</b>${t.h ? `<div class="rk-pop-s">${esc(t.h)}</div>` : ''}<div class="rk-pop-s">Notiz aus der Zeichnung, abgeschrieben von Claude</div></div>`)
-      .addTo(g('notizen'));
-  }
-  for (const x of p.x || []) {
-    L.marker([x.lat, x.lon], { icon: L.divIcon({ className: 'rk-x', html: '✕', iconSize: [24, 24] }) })
-      .bindPopup('<div class="rk-pop"><b>Meiden</b><div class="rk-pop-s">rotes X aus der Zeichnung – meist beginnt hier Schotter</div></div>')
-      .addTo(g('x'));
-  }
-  rkSetBase(store.get(RK_KEYS.bg, 'karte'));
   rkApplyLayers();
-  if (view?.c) rkMap.setView(view.c, view.z);
-  else {
-    const all = items.flatMap((it) => { const d = rkDecode(it.p); return [d[0], d[d.length - 1]]; });
-    rkMap.fitBounds(L.latLngBounds(all), { padding: [12, 12] });
-  }
-  rkMap.on('moveend', () => { const c = rkMap.getCenter(); store.set(RK_KEYS.view, { c: [c.lat, c.lng], z: rkMap.getZoom() }); });
+  const info = document.getElementById('rk-info');
+  if (info) info.innerHTML = rkInfoHtml();
+}
+function rkPointMarker(p) {
+  const src = p.src === 'milon' ? `in Milon eingetragen${p.updatedAt ? ` am ${new Date(p.updatedAt).toLocaleDateString('de-DE')}` : ''}` : p.k === 'x' ? 'rotes X aus der Zeichnung – meist beginnt hier Schotter' : 'Notiz aus der Zeichnung, abgeschrieben von Claude';
+  let icon;
+  if (p.k === 'x') icon = L.divIcon({ className: 'rk-x', html: '✕', iconSize: [24, 24] });
+  else if (p.k === 'bergauf') {
+    icon = L.divIcon({ className: 'rk-up', iconSize: [26, 26],
+      html: `<svg viewBox="0 0 26 26" style="transform:rotate(${Number(p.r) || 0}deg)"><path d="M13 3 L21 19 L13 15 L5 19 Z" fill="${RK_COL.bergauf}" stroke="#1e1c19" stroke-width="1.5" stroke-linejoin="round"/></svg>` });
+  } else icon = L.divIcon({ className: 'rk-note', html: '<span>i</span>', iconSize: [22, 22] });
+  const title = p.k === 'x' ? 'Meiden' : p.k === 'bergauf' ? 'Bergauf' : (p.t || 'Notiz');
+  const body = p.k === 'notiz' ? '' : p.t ? `<div>${esc(p.t)}</div>` : '';
+  return L.marker([p.lat, p.lon], { icon, rkPt: p })
+    .bindPopup(`<div class="rk-pop"><b>${esc(title)}</b>${body}${p.h ? `<div class="rk-pop-s">${esc(p.h)}</div>` : ''}<div class="rk-pop-s">${esc(src)}</div></div>`)
+    .on('click', (e) => { if (rkEdit.mode === 'punkt') { L.DomEvent.stop(e); rkEditPoint(p); } });
 }
 
 function rkApplyLayers() {
@@ -250,15 +373,13 @@ function rkApplyLayers() {
   const on = rkOn();
   const want = new Set();
   for (const [id] of RK_LAYERS) if (on[id]) want.add(id);
-  // unsicher zugeordnete Abschnitte gehören zu ihrer Bewertung/ihrem Zusatz
-  for (const q of [...RK_QUAL, 'pflaster', 'radweg', 'tt']) if (on[q]) { want.add('unsicher_q_' + q); want.add('unsicher_z_' + q); }
-  const order = ['heat_rad', 'heat_lauf', 'laufen', ...RK_QUAL.flatMap((q) => ['unsicher_q_' + q, q]),
-    ...['pflaster', 'radweg', 'tt'].flatMap((z) => ['unsicher_z_' + z, z]), 'unsicher', 'bergauf', 'notizen', 'x'];
-  for (const id of order) {
-    const grp = rkGroups[id];
-    if (!grp) continue;
-    if (rkMap.hasLayer(grp)) rkMap.removeLayer(grp);
-  }
+  for (const q of [...RK_QUAL, ...RK_EXTRA]) if (on[q]) { want.add('unsicher_q_' + q); want.add('unsicher_z_' + q); }
+  if (on.bergauf) want.add('pts_bergauf');
+  if (on.notizen) want.add('pts_notiz');
+  if (rkEdit.mode !== 'view') { want.add('netz'); want.add('sel'); }
+  const order = ['heat_rad', 'heat_lauf', 'netz', 'laufen', ...RK_QUAL.flatMap((q) => ['unsicher_q_' + q, q]),
+    ...['pflaster', 'radweg', 'tt'].flatMap((z) => ['unsicher_z_' + z, z]), 'unsicher', 'sel', 'bergauf', 'notizen', 'pts_bergauf', 'pts_notiz', 'x'];
+  for (const id of order) { const g = rkGroups[id]; if (g && rkMap.hasLayer(g)) rkMap.removeLayer(g); }
   for (const id of order) if (want.has(id) && rkGroups[id]) rkGroups[id].addTo(rkMap);   // in Reihenfolge = richtige Stapelung
 }
 
@@ -281,10 +402,328 @@ function rkPopup(it) {
   const z = (it.z || []).map((x) => RK_NAME[x]).filter(Boolean);
   if (z.length) parts.push(`<div>${esc(z.join(' · '))}</div>`);
   if (it.n) parts.push(`<div>${esc(it.n)}</div>`);
-  const src = it.src === 'milon' ? 'in Milon eingetragen' : it.src === 'claude' ? 'von Claude eingetragen' : 'aus deiner Zeichnung';
-  parts.push(`<div class="rk-pop-s">${rkKm(it.m)} km · ${esc(src)}</div>`);
+  const src = it.src === 'milon' ? `in Milon eingetragen${it.updatedAt ? ` am ${new Date(it.updatedAt).toLocaleDateString('de-DE')}` : ''}` : it.src === 'claude' ? 'von Claude eingetragen' : 'aus deiner Zeichnung';
+  parts.push(`<div class="rk-pop-s">${it.name ? `${esc(it.name)} · ` : ''}${rkKm(it.m)} km · ${esc(src)}</div>`);
   if (it.u) parts.push(`<div class="rk-pop-s bad">Zuordnung unsicher: ${esc(it.u)}</div>`);
   return `<div class="rk-pop">${parts.join('')}</div>`;
+}
+
+/* ---------- Straßennetz (Kacheln) ---------- */
+const rkTileKey = (lat, lon) => `${Math.floor(lat * 10)}_${Math.floor(lon * 10)}`;
+function rkTilesIn(s, w, n, e) {
+  const out = [];
+  for (let a = Math.floor(s * 10); a <= Math.floor(n * 10); a++) for (let o = Math.floor(w * 10); o <= Math.floor(e * 10); o++) out.push(`${a}_${o}`);
+  const have = new Set(rkData.netz?.tiles || []);
+  return out.filter((k) => have.has(k));
+}
+async function rkNetEnsure(keys) {
+  const ver = rkData.netz?.version || '';
+  if (rkNet.version !== ver) rkNet = { version: ver, tiles: new Map(), links: new Map(), adj: new Map(), loading: new Map() };
+  await Promise.all(keys.map((k) => {
+    if (rkNet.tiles.has(k)) return null;
+    if (!rkNet.loading.has(k)) rkNet.loading.set(k, rkNetLoadTile(k, ver));
+    return rkNet.loading.get(k);
+  }));
+}
+async function rkNetLoadTile(k, ver) {
+  const ck = `netz-${ver}-${k}`;
+  let d = await rkCacheGet(ck);
+  if (!d) {
+    const gh = GHSync.getConfig();
+    if (!gh) return;
+    try {
+      const r = await GHSync.readFile(gh, `radkarte/netz/${k}.json`);
+      d = r?.data;
+      if (d) await rkCachePut(ck, d);
+    } catch { rkNet.loading.delete(k); return; }
+  }
+  if (!d) return;
+  for (const l of d.links || []) {
+    const pts = rkDecode(l.p);
+    const [ab] = l.id.split('~');
+    const [a, b] = ab.split('-');
+    let s = 90, w = 180, n = -90, e = -180;
+    for (const [la, lo] of pts) { if (la < s) s = la; if (la > n) n = la; if (lo < w) w = lo; if (lo > e) e = lo; }
+    const link = { ...l, pts, a, b, bb: [s, w, n, e] };
+    rkNet.links.set(l.id, link);
+    for (const node of [a, b]) { if (!rkNet.adj.has(node)) rkNet.adj.set(node, []); rkNet.adj.get(node).push(l.id); }
+  }
+  rkNet.tiles.set(k, true);
+}
+/** Netz im Bearbeiten-Modus dünn anzeigen (ab Zoom 14, damit man sieht, was antippbar ist). */
+async function rkShowNet() {
+  if (!rkMap) return;
+  const g = rkG('netz');
+  if (rkMap.getZoom() < 14) { g.clearLayers(); g.rkKeys = ''; rkHint(); return; }
+  const b = rkMap.getBounds();
+  const keys = rkTilesIn(b.getSouth(), b.getWest(), b.getNorth(), b.getEast()).slice(0, 12);
+  await rkNetEnsure(keys);
+  const sig = keys.join(',');
+  if (g.rkKeys === sig) { rkHint(); return; }
+  g.clearLayers(); g.rkKeys = sig;
+  const ks = new Set(keys);
+  for (const l of rkNet.links.values()) {
+    if (!ks.has(rkTileKey(l.pts[Math.floor(l.pts.length / 2)][0], l.pts[Math.floor(l.pts.length / 2)][1]))) continue;
+    rkLine(l.pts, { color: '#1e1c19', weight: l.h === 'x' ? 1 : 2, opacity: l.h === 'x' ? 0.35 : 0.45, interactive: false }).addTo(g);
+  }
+  rkApplyLayers();
+  rkHint();
+}
+
+/** Nächster Netz-Abschnitt zum Tipp-Punkt (Abstand in Bildschirm-Pixeln), höchstens 28 px. */
+function rkNearestLink(latlng) {
+  const P = rkMap.latLngToLayerPoint(latlng);
+  const tol = 28;
+  const pad = rkMap.layerPointToLatLng(L.point(P.x + tol, P.y + tol));
+  const dLat = Math.abs(pad.lat - latlng.lat), dLon = Math.abs(pad.lng - latlng.lng);
+  let best = null, bd = tol;
+  for (const l of rkNet.links.values()) {
+    const [s, w, n, e] = l.bb;
+    if (latlng.lat < s - dLat || latlng.lat > n + dLat || latlng.lng < w - dLon || latlng.lng > e + dLon) continue;
+    let prev = rkMap.latLngToLayerPoint(l.pts[0]);
+    for (let i = 1; i < l.pts.length; i++) {
+      const cur = rkMap.latLngToLayerPoint(l.pts[i]);
+      const d = L.LineUtil.pointToSegmentDistance(P, prev, cur);
+      if (d < bd) { bd = d; best = { link: l, i }; }
+      prev = cur;
+    }
+  }
+  return best;
+}
+
+/** Kürzester Weg (Dijkstra) von irgendeinem Knoten der Auswahl zu einem Knoten des Ziel-Abschnitts. */
+function rkRoute(fromNodes, target) {
+  const dist = new Map(), prev = new Map(), done = new Set();
+  const heap = [];
+  const push = (n, d) => { heap.push([d, n]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0]; const last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  for (const n of fromNodes) { dist.set(n, 0); push(n, 0); }
+  const goal = new Set([target.a, target.b]);
+  while (heap.length) {
+    const [d, n] = pop();
+    if (done.has(n)) continue;
+    done.add(n);
+    if (goal.has(n)) {
+      const path = [];
+      let cur = n;
+      while (prev.has(cur)) { const [lid, from] = prev.get(cur); path.unshift(lid); cur = from; }
+      return path;
+    }
+    if (d > 40000) break;   // höchstens ca. 40 km Umweg-Kosten
+    for (const lid of rkNet.adj.get(n) || []) {
+      const l = rkNet.links.get(lid);
+      const o = l.a === n ? l.b : l.a;
+      const nd = d + l.m * (RK_COST[l.h] || 1.5);
+      if (nd < (dist.get(o) ?? Infinity)) { dist.set(o, nd); prev.set(o, [lid, n]); push(o, nd); }
+    }
+  }
+  return null;
+}
+
+/* ---------- Bearbeiten ---------- */
+function rkSetMode(mode) {
+  rkEdit = { mode, sel: [], pt: null, form: null };
+  document.querySelectorAll('[data-act="rk-mode"]').forEach((b) => b.classList.toggle('is-on', b.dataset.mode === mode));
+  rkG('sel').clearLayers();
+  if (rkMap) rkMap.closePopup();
+  document.getElementById('rk-map')?.classList.toggle('is-edit', mode !== 'view');
+  if (mode === 'view') { rkG('netz').clearLayers(); rkG('netz').rkKeys = ''; rkPanel(''); rkApplyLayers(); return; }
+  rkApplyLayers();
+  rkShowNet();
+}
+function rkHint() {
+  if (rkEdit.mode === 'view' || rkEdit.sel.length || rkEdit.pt) return;
+  const low = rkMap && rkMap.getZoom() < 14;
+  const t = rkEdit.mode === 'strecke'
+    ? (low ? 'Näher heranzoomen – dann erscheinen die Straßen zum Antippen.' : 'Tippe auf eine Straße. Tippst du danach eine zweite an, nimmt Milon den Weg dazwischen.')
+    : 'Tippe auf die Stelle für ein X, eine Notiz oder einen Bergauf-Pfeil – oder auf einen vorhandenen Punkt, um ihn zu ändern.';
+  rkPanel(`<p class="small rk-hint">${esc(t)}</p><div class="btn-row"><button class="btn btn-sm btn-ghost" data-act="rk-mode" data-mode="view">Fertig</button></div>`);
+}
+function rkPanel(html) {
+  const el = document.getElementById('rk-panel');
+  if (!el) return;
+  el.hidden = !html;
+  el.innerHTML = html;
+}
+
+async function rkOnMapClick(e) {
+  if (rkEdit.mode === 'view') return;
+  if (rkEdit.mode === 'punkt') { rkNewPoint(e.latlng); return; }
+  if (rkMap.getZoom() < 14) { rkMap.setView(e.latlng, 15); return; }
+  const k = rkTileKey(e.latlng.lat, e.latlng.lng);
+  const [a, o] = k.split('_').map(Number);
+  await rkNetEnsure(rkTilesIn((a - 1) / 10, (o - 1) / 10, (a + 1.99) / 10, (o + 1.99) / 10));
+  const hit = rkNearestLink(e.latlng);
+  if (!hit) return;
+  const lid = hit.link.id;
+  if (rkEdit.sel.includes(lid)) {
+    rkEdit.sel = rkEdit.sel.filter((x) => x !== lid);          // nochmal antippen = abwählen
+  } else if (!rkEdit.sel.length) {
+    rkEdit.sel = [lid];
+  } else {
+    // Weg von der Auswahl zum neuen Abschnitt: Kacheln zwischen beiden laden
+    const nodes = new Set();
+    let s = e.latlng.lat, n = s, w = e.latlng.lng, ea = w;
+    for (const id of rkEdit.sel) {
+      const l = rkNet.links.get(id);
+      nodes.add(l.a); nodes.add(l.b);
+      s = Math.min(s, l.bb[0]); w = Math.min(w, l.bb[1]); n = Math.max(n, l.bb[2]); ea = Math.max(ea, l.bb[3]);
+    }
+    await rkNetEnsure(rkTilesIn(s - 0.05, w - 0.05, n + 0.05, ea + 0.05).slice(0, 30));
+    const path = rkRoute([...nodes], hit.link) || [];
+    rkEdit.sel = [...new Set([...rkEdit.sel, ...path, lid])];
+  }
+  rkDrawSel();
+  rkStreckePanel();
+  rkKeepVisible(e.latlng);
+}
+/** Tippstelle nicht unter dem Feld verschwinden lassen: wenn nötig die Karte nach oben schieben. */
+function rkKeepVisible(latlng) {
+  const panel = document.getElementById('rk-panel');
+  if (!panel || panel.hidden || !rkMap) return;
+  const mapBox = rkMap.getContainer().getBoundingClientRect();
+  const top = panel.getBoundingClientRect().top - mapBox.top;
+  const p = rkMap.latLngToContainerPoint(latlng);
+  const panelBox = panel.getBoundingClientRect();
+  const overlapsX = p.x + mapBox.left >= panelBox.left - 10 && p.x + mapBox.left <= panelBox.right + 10;
+  if (overlapsX && p.y > top - 30) rkMap.panBy([0, p.y - (top - 30) / 2], { animate: true });
+}
+function rkDrawSel() {
+  const g = rkG('sel');
+  g.clearLayers();
+  for (const id of rkEdit.sel) {
+    const l = rkNet.links.get(id);
+    if (!l) continue;
+    rkLine(l.pts, { color: '#1e1c19', weight: 11, opacity: 0.35, interactive: false }).addTo(g);
+    rkLine(l.pts, { color: '#ffffff', weight: 2, opacity: 0.95, dashArray: '6 6', interactive: false }).addTo(g);
+  }
+  rkApplyLayers();
+}
+/** Wirksame Bewertung eines Netz-Abschnitts (Änderung aus Milon, sonst Zeichnung – bei Teilstücken das längste). */
+function rkLinkRating(lid) {
+  const own = rkAend().strassen.find((x) => x.id === lid);
+  if (own) return own.deleted ? { b: null, z: [], n: '' } : { b: own.b || null, z: own.z || [], n: own.n || '' };
+  const parts = (rkData.strassen?.items || []).filter((it) => (it.l || it.id) === lid).sort((x, y) => y.m - x.m);
+  return parts.length ? { b: parts[0].b || null, z: parts[0].z || [], n: parts[0].n || '' } : { b: null, z: [], n: '' };
+}
+function rkStreckePanel() {
+  if (!rkEdit.sel.length) { rkEdit.form = null; rkPanel(''); rkHint(); return; }
+  const rs = rkEdit.sel.map(rkLinkRating);
+  const same = (f) => rs.every((r) => JSON.stringify(f(r)) === JSON.stringify(f(rs[0])));
+  if (!rkEdit.form) {
+    rkEdit.form = {
+      b: same((r) => r.b) ? rs[0].b : null,
+      z: same((r) => [...r.z].sort()) ? [...rs[0].z] : [],
+      n: same((r) => r.n) ? rs[0].n : '',
+    };
+  }
+  const f = rkEdit.form;
+  const m = rkEdit.sel.reduce((a, id) => a + (rkNet.links.get(id)?.m || 0), 0);
+  const names = [...new Set(rkEdit.sel.map((id) => rkNet.links.get(id)?.n).filter(Boolean))];
+  const hasAny = rs.some((r) => r.b || r.z.length || r.n);
+  rkPanel(`<div class="rk-ph"><b>${rkEdit.sel.length} ${rkEdit.sel.length === 1 ? 'Abschnitt' : 'Abschnitte'} · ${rkKm(m)} km</b>
+      ${names.length ? `<div class="small muted">${esc(names.slice(0, 3).join(', '))}${names.length > 3 ? ' …' : ''}</div>` : ''}
+      <div class="small muted">Weitere Straße antippen = Weg dorthin dazu · Markierte antippen = abwählen</div></div>
+    <div class="rk-chips" role="group" aria-label="Bewertung">${RK_RATE.map((k) => `<button class="rk-chip ${f.b === k ? 'is-on' : ''}" data-act="rk-f-b" data-k="${k}"><i style="--c:${RK_COL[k]}"></i>${esc(RK_NAME[k])}</button>`).join('')}</div>
+    <div class="rk-chips" role="group" aria-label="Zusätze">${RK_EXTRA.map((k) => `<button class="rk-chip ${f.z.includes(k) ? 'is-on' : ''}" data-act="rk-f-z" data-k="${k}"><i style="--c:${RK_COL[k]}"></i>${esc(RK_NAME[k])}</button>`).join('')}</div>
+    <input class="rk-in" id="rk-f-n" type="text" placeholder="Notiz (optional), z. B. Schlaglöcher" value="${esc(f.n)}">
+    <div class="btn-row">
+      <button class="btn btn-sm" data-act="rk-save-strecke">Speichern</button>
+      ${hasAny ? '<button class="btn btn-sm btn-danger" data-act="rk-del-strecke">Bewertung entfernen</button>' : ''}
+      <button class="btn btn-sm btn-ghost" data-act="rk-cancel">Abbrechen</button>
+    </div>`);
+}
+function rkSaveStrecke(remove = false) {
+  const f = rkEdit.form;
+  const n = (document.getElementById('rk-f-n')?.value || '').trim();
+  if (!remove && !f.b && !f.z.length && !n) { remove = true; }
+  const now = new Date().toISOString();
+  const a = rkAend();
+  for (const id of rkEdit.sel) {
+    const l = rkNet.links.get(id);
+    if (!l) continue;
+    const rec = remove
+      ? { id, deleted: true, p: rkEncode(l.pts), m: l.m, src: 'milon', updatedAt: now }
+      : { id, ...(f.b ? { b: f.b } : {}), ...(f.z.length ? { z: [...f.z].sort() } : {}), ...(n ? { n } : {}), ...(l.n ? { name: l.n } : {}),
+        p: rkEncode(l.pts), m: l.m, src: 'milon', updatedAt: now };
+    a.strassen = a.strassen.filter((x) => x.id !== id);
+    a.strassen.push(rec);
+  }
+  rkSaveAend(a);
+  rkEdit.sel = []; rkEdit.form = null;
+  rkDrawSel();
+  rkDrawData();
+  rkPanel(''); rkHint();
+}
+
+/* Punkte */
+function rkNearestPoint(latlng) {
+  const P = rkMap.latLngToLayerPoint(latlng);
+  let best = null, bd = 22;
+  for (const p of rkEffective().pts) {
+    const d = P.distanceTo(rkMap.latLngToLayerPoint([p.lat, p.lon]));
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+async function rkNewPoint(latlng) {
+  const near = rkNearestPoint(latlng);
+  if (near) { rkEditPoint(near); return; }
+  const r = await rkBearingAt(latlng);
+  rkEdit.pt = { id: `m${Date.now().toString(36)}`, k: 'x', lat: Math.round(latlng.lat * 1e5) / 1e5, lon: Math.round(latlng.lng * 1e5) / 1e5, t: '', r, isNew: true };
+  rkPointPanel();
+  rkKeepVisible(latlng);
+}
+function rkEditPoint(p) {
+  rkEdit.pt = { ...p, isNew: false };
+  rkPointPanel();
+  rkKeepVisible(L.latLng(p.lat, p.lon));
+}
+/** Richtung der Straße an der Stelle (für den Bergauf-Pfeil), in Grad von Norden; ohne Netz 0. */
+async function rkBearingAt(latlng) {
+  if (rkMap.getZoom() >= 13) {
+    await rkNetEnsure(rkTilesIn(latlng.lat - 0.02, latlng.lng - 0.03, latlng.lat + 0.02, latlng.lng + 0.03));
+    const hit = rkNearestLink(latlng);
+    if (hit) {
+      const [la1, lo1] = hit.link.pts[hit.i - 1], [la2, lo2] = hit.link.pts[hit.i];
+      return Math.round((Math.atan2((lo2 - lo1) * Math.cos((la1 * Math.PI) / 180), la2 - la1) * 180) / Math.PI + 360) % 360;
+    }
+  }
+  return 0;
+}
+function rkPointPanel() {
+  const p = rkEdit.pt;
+  const g = rkG('sel');
+  g.clearLayers();
+  L.circleMarker([p.lat, p.lon], { radius: 16, color: '#1e1c19', weight: 2, dashArray: '4 4', fill: false, interactive: false }).addTo(g);
+  rkApplyLayers();
+  const fromDrawing = p.src === 'zeichnung';
+  rkPanel(`<div class="rk-ph"><b>${p.isNew ? 'Neuer Punkt' : 'Punkt ändern'}</b>${fromDrawing ? '<div class="small muted">aus deiner Zeichnung</div>' : ''}</div>
+    <div class="rk-chips" role="group" aria-label="Art">${['x', 'notiz', 'bergauf'].map((k) => `<button class="rk-chip ${p.k === k ? 'is-on' : ''}" data-act="rk-p-k" data-k="${k}">${esc(RK_PT_NAME[k])}</button>`).join('')}</div>
+    ${p.k === 'bergauf' ? `<div class="btn-row rk-dir"><span class="small muted">Pfeil zeigt bergauf (${p.r}°)</span><button class="btn btn-sm btn-ghost" data-act="rk-p-flip">Richtung umdrehen</button></div>` : ''}
+    <input class="rk-in" id="rk-p-t" type="text" placeholder="${p.k === 'notiz' ? 'Text der Notiz' : p.k === 'bergauf' ? 'Steigung (optional), z. B. 12 %' : 'Grund (optional), z. B. Schotter'}" value="${esc(p.t || '')}">
+    <div class="btn-row">
+      <button class="btn btn-sm" data-act="rk-save-pt">Speichern</button>
+      ${p.isNew ? '' : '<button class="btn btn-sm btn-danger" data-act="rk-del-pt">Löschen</button>'}
+      <button class="btn btn-sm btn-ghost" data-act="rk-cancel">Abbrechen</button>
+    </div>`);
+}
+function rkSavePoint(remove = false) {
+  const p = rkEdit.pt;
+  const t = (document.getElementById('rk-p-t')?.value || '').trim();
+  if (!remove && p.k === 'notiz' && !t) { document.getElementById('rk-p-t')?.focus(); return; }
+  const now = new Date().toISOString();
+  const a = rkAend();
+  const rec = remove
+    ? { id: p.id, deleted: true, lat: p.lat, lon: p.lon, src: 'milon', updatedAt: now }
+    : { id: p.id, k: p.k, lat: p.lat, lon: p.lon, ...(t ? { t } : {}), ...(p.k === 'bergauf' ? { r: p.r || 0 } : {}), src: 'milon', updatedAt: now };
+  a.punkte = a.punkte.filter((x) => x.id !== p.id);
+  a.punkte.push(rec);
+  rkSaveAend(a);
+  rkEdit.pt = null;
+  rkG('sel').clearLayers();
+  rkDrawData();
+  rkPanel(''); rkHint();
 }
 
 function handleRkAction(act, el) {
@@ -299,6 +738,34 @@ function handleRkAction(act, el) {
     store.set(RK_KEYS.bg, el.dataset.bg);
     el.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b === el));
     rkSetBase(el.dataset.bg);
+  } else if (act === 'rk-mode') {
+    if (rkMap) rkSetMode(el.dataset.mode);
+  } else if (act === 'rk-f-b') {
+    rkEdit.form.n = document.getElementById('rk-f-n')?.value || '';
+    rkEdit.form.b = rkEdit.form.b === el.dataset.k ? null : el.dataset.k;
+    rkStreckePanel();
+  } else if (act === 'rk-f-z') {
+    rkEdit.form.n = document.getElementById('rk-f-n')?.value || '';
+    const z = new Set(rkEdit.form.z);
+    if (z.has(el.dataset.k)) z.delete(el.dataset.k); else z.add(el.dataset.k);
+    rkEdit.form.z = [...z];
+    rkStreckePanel();
+  } else if (act === 'rk-save-strecke') rkSaveStrecke(false);
+  else if (act === 'rk-del-strecke') rkSaveStrecke(true);
+  else if (act === 'rk-p-k') {
+    rkEdit.pt.t = document.getElementById('rk-p-t')?.value || '';
+    rkEdit.pt.k = el.dataset.k;
+    rkPointPanel();
+  } else if (act === 'rk-p-flip') {
+    rkEdit.pt.t = document.getElementById('rk-p-t')?.value || '';
+    rkEdit.pt.r = ((Number(rkEdit.pt.r) || 0) + 180) % 360;
+    rkPointPanel();
+  } else if (act === 'rk-save-pt') rkSavePoint(false);
+  else if (act === 'rk-del-pt') rkSavePoint(true);
+  else if (act === 'rk-cancel') {
+    rkEdit.sel = []; rkEdit.form = null; rkEdit.pt = null;
+    rkG('sel').clearLayers();
+    rkPanel(''); rkHint();
   }
 }
 
