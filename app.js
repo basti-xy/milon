@@ -405,6 +405,7 @@ async function runSync() {
     try { unitsChanged = typeof syncUnitLog === 'function' ? await syncUnitLog() : false; } catch { sync.again = true; }
     // Abend & Schlaf (abend.js) – eigene Datei abend.json
     try { if (typeof syncAbend === 'function' && await syncAbend()) unitsChanged = true; } catch { sync.again = true; }
+    try { if (typeof rkSyncAend === 'function' && store.get('milon.radkarte.dirty.v1', false)) await rkSyncAend(); } catch { /* Radkarte: beim nächsten Abgleich */ }
     saveMeta({ lastSyncAt: new Date().toISOString() });
     setSyncStatus('ok', '');
     if (snapshotKey(merged) !== before || gymChanged || sharedChanged || unitsChanged) refreshAfterSync();
