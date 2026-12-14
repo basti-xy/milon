@@ -874,6 +874,7 @@ function renderTraining() {
     <section class="tile tr-links">${[typeof statsTileHtml === 'function' ? statsTileHtml() : '',
       typeof klTileHtml === 'function' ? klTileHtml() : '',
       typeof arTileHtml === 'function' ? arTileHtml() : '',
+      typeof rkTileHtml === 'function' ? rkTileHtml() : '',
       typeof garminTileHtml === 'function' ? garminTileHtml() : ''].join('')}</section>
     <div class="tr-cols">
       <div>
