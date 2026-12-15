@@ -15,7 +15,7 @@ const RK_KEYS = {
   aend: 'milon.radkarte.aenderungen.v1', dirty: 'milon.radkarte.dirty.v1',
 };
 const RK_REFRESH_MS = 6 * 3600 * 1000;       // höchstens alle 6 h neu bei GitHub nachsehen
-const RK_V = 95;                             // für ?v= der Leaflet-Dateien
+const RK_V = 96;                             // für ?v= der Leaflet-Dateien
 
 // Farben aus der Zeichnung (Radkarte.pdf, Stiftfarben in GoodNotes); Heatmap Rad rot (v89, Wunsch des Nutzers: grau war nicht zu sehen)
 const RK_COL = {
@@ -52,7 +52,9 @@ const RK_LAYERS = [
   ['laufen', 'Laufstrecken', RK_COL.laufen, 'dot', false],
   ['heat_rad', 'Heatmap Rad', RK_COL.heat_rad, 'heat', false],
   ['heat_lauf', 'Heatmap Laufen', RK_COL.laufen, 'heat', false],
+  ['orte', 'Ortsnamen', '#1e1c19', 'text', true],   // v96 (Wunsch des Nutzers 15.12.2026): Beschriftung über dem Satellitenbild
 ];
+const RK_LABEL_ZOOM = 15;   // v96 (Wunsch des Nutzers 15.12.2026): ab diesem Zoom steht der Text der Notizen dauerhaft neben dem i-Punkt
 const RK_QUAL = ['unbekannt', 'viel_los', 'naja', 'gut', 'sehr_gut'];   // Zeichenreihenfolge: gute Straßen oben
 const RK_RATE = ['sehr_gut', 'gut', 'naja', 'viel_los', 'unbekannt'];   // Reihenfolge im Bearbeiten-Feld
 const RK_EXTRA = ['tt', 'pflaster', 'radweg', 'gravel', 'verkehr'];
@@ -324,7 +326,7 @@ function rkInfoHtml() {
   const hm = rkData.heatmap?.items || [];
   const cnt = { heat_rad: hm.filter((x) => x.s === 'rad').length, heat_lauf: hm.filter((x) => x.s === 'lauf').length, x: eff.pts.filter((x) => x.k === 'x').length };
   const rows = RK_LAYERS.map(([id, title, col, kind]) => {
-    const sub = km[id] ? `${rkKm(km[id])} km` : cnt[id] ? `${cnt[id]}${id === 'heat_rad' ? ' Fahrten' : id === 'heat_lauf' ? ' Läufe' : ''}` : '';
+    const sub = id === 'orte' ? 'beim Satellitenbild' : km[id] ? `${rkKm(km[id])} km` : cnt[id] ? `${cnt[id]}${id === 'heat_rad' ? ' Fahrten' : id === 'heat_lauf' ? ' Läufe' : ''}` : '';
     return `<button class="rk-layer ${on[id] ? 'is-on' : ''}" data-act="rk-layer" data-id="${id}" aria-pressed="${on[id]}">
       <span class="rk-sw rk-sw-${kind}" style="--c:${col}"></span><span class="rk-lt">${esc(title)}${sub ? `<small class="rk-ls">${esc(sub)}</small>` : ''}</span></button>`;
   }).join('');
@@ -366,6 +368,9 @@ function rkBuildMap() {
     const all = (rkData.strassen.items || []).flatMap((it) => { const d = rkDecode(it.p); return [d[0], d[d.length - 1]]; });
     rkMap.fitBounds(L.latLngBounds(all), { padding: [12, 12] });
   }
+  const labZoom = () => el.classList.toggle('rk-lab-off', rkMap.getZoom() < RK_LABEL_ZOOM);
+  rkMap.on('zoomend', labZoom);
+  labZoom();
   rkMap.on('moveend', () => {
     const c = rkMap.getCenter();
     store.set(RK_KEYS.view, { c: [c.lat, c.lng], z: rkMap.getZoom() });
@@ -434,7 +439,12 @@ function rkPointMarker(p) {
   } else icon = L.divIcon({ className: 'rk-note', html: '<span>i</span>', iconSize: [22, 22] });
   const title = p.k === 'x' ? 'Meiden' : p.k === 'bergauf' ? 'Bergauf' : (p.t || 'Notiz');
   const body = p.k === 'notiz' ? '' : p.t ? `<div>${esc(p.t)}</div>` : '';
-  return L.marker([p.lat, p.lon], { icon, rkPt: p })
+  const mk = L.marker([p.lat, p.lon], { icon, rkPt: p });
+  if (p.k === 'notiz' && p.t) {        // Text dauerhaft daneben; ausgeblendet unter RK_LABEL_ZOOM (Klasse rk-lab-off an der Karte)
+    const txt = p.t.length > 90 ? `${p.t.slice(0, 88).trimEnd()} …` : p.t;
+    mk.bindTooltip(esc(txt), { permanent: true, direction: 'right', offset: [12, 0], className: 'rk-note-lab', interactive: false });
+  }
+  return mk
     .on('click', (e) => {
       L.DomEvent.stop(e);                               // Marker geben Klicks nie an die Karte weiter
       if (rkEdit.mode === 'punkt') rkEditPoint(p);
@@ -457,6 +467,26 @@ function rkApplyLayers() {
     ...['pflaster', 'radweg', 'gravel', 'tt'].flatMap((z) => ['unsicher_z_' + z, z]), 'unsicher', 'uref', 'sel', 'bergauf', 'notizen', 'pts_bergauf', 'pts_notiz', 'x'];
   for (const id of order) { const g = rkGroups[id]; if (g && rkMap.hasLayer(g)) rkMap.removeLayer(g); }
   for (const id of order) if (want.has(id) && rkGroups[id]) rkGroups[id].addTo(rkMap);   // in Reihenfolge = richtige Stapelung
+  rkApplyLabels();
+}
+/** Ortsnamen (v96): Esri-Beschriftung über dem Satellitenbild wie Esris „Hybrid“-Karte – Orte (World Boundaries and Places, über den Linien)
+ *  und Straßen mit Namen (World Transportation, unter den bewerteten Linien). Die Karte (OSM) hat die Namen schon.
+ *  CARTO „only labels“ zeigte „API KEY REQUIRED“ (geprüft 15.12.2026). */
+let rkLabels = null;
+function rkApplyLabels() {
+  if (!rkMap) return;
+  const want = rkOn().orte && store.get(RK_KEYS.bg, 'karte') === 'satellit';
+  if (want && !rkLabels) {
+    if (!rkMap.getPane('rkLabels')) { const pane = rkMap.createPane('rkLabels'); pane.style.zIndex = 450; pane.style.pointerEvents = 'none'; }
+    const esri = (n) => `https://server.arcgisonline.com/ArcGIS/rest/services/Reference/${n}/MapServer/tile/{z}/{y}/{x}`;
+    rkLabels = L.layerGroup([
+      L.tileLayer(esri('World_Transportation'), { maxZoom: 19, opacity: 0.85 }),
+      L.tileLayer(esri('World_Boundaries_and_Places'), { maxZoom: 19, pane: 'rkLabels', attribution: 'Beschriftung: Esri' }),
+    ]);
+  }
+  if (!rkLabels) return;
+  if (want && !rkMap.hasLayer(rkLabels)) rkLabels.addTo(rkMap);
+  if (!want && rkMap.hasLayer(rkLabels)) rkMap.removeLayer(rkLabels);
 }
 
 function rkSetBase(bg) {
@@ -469,6 +499,7 @@ function rkSetBase(bg) {
       maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' });
   rkBase.addTo(rkMap);
   rkBase.bringToBack();
+  rkApplyLabels();
 }
 
 function rkPopup(it) {
