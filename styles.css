@@ -1307,6 +1307,12 @@ button.ar-old-row { width: 100%; background: transparent; border-left: 0; border
 .rk-page .leaflet-popup-tip { box-shadow: none; border: 1px solid #1e1c19; }
 .rk-page .leaflet-bar { border: 1.5px solid #1e1c19; box-shadow: none; border-radius: 12px; overflow: hidden; }
 .rk-page .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; }
+/* Standort (v98): Knopf unter dem Zoom, blauer Punkt wie in Karten-Apps (Ausnahme vom gedämpften Design, nur auf der Karte) */
+.rk-loc-btn { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; border: 0; background: #fff; color: #1e1c19; cursor: pointer; }
+.rk-loc-btn svg path { fill: none; }
+.rk-loc-btn.is-on { color: #0a84ff; }
+.rk-loc-btn.is-follow svg path { fill: currentColor; }
+.rk-loc-dot { width: 18px; height: 18px; border-radius: 50%; background: #0a84ff; border: 3px solid #fff; box-sizing: border-box; box-shadow: 0 0 0 1px rgba(30, 28, 25, .35); }
 @media (max-width: 767px) {
   .rk-panel { max-height: 46%; padding: 10px 12px; }
   .rk-chips { gap: 5px; margin-bottom: 6px; }
