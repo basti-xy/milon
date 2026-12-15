@@ -15,7 +15,7 @@ const RK_KEYS = {
   aend: 'milon.radkarte.aenderungen.v1', dirty: 'milon.radkarte.dirty.v1',
 };
 const RK_REFRESH_MS = 6 * 3600 * 1000;       // höchstens alle 6 h neu bei GitHub nachsehen
-const RK_V = 96;                             // für ?v= der Leaflet-Dateien
+const RK_V = 97;                             // für ?v= der Leaflet-Dateien
 
 // Farben aus der Zeichnung (Radkarte.pdf, Stiftfarben in GoodNotes); Heatmap Rad rot (v89, Wunsch des Nutzers: grau war nicht zu sehen)
 const RK_COL = {
@@ -130,11 +130,18 @@ function rkAendStored() {
   return a && Array.isArray(a.strassen) ? { ...a, unsicher: a.unsicher || [] } : { app: 'milon-radkarte', version: 1, strassen: [], punkte: [], unsicher: [] };
 }
 function rkAend() {
-  const s = rkAendStored();
-  if (!rkAendMem) return s;
-  const m = rkMergeAend(rkAendMem, s);
+  const m = rkMergeAend(rkAendMem, rkAendStored());
   return { ...m, strassen: m.strassen.map((x) => ({ ...x })), punkte: m.punkte.map((x) => ({ ...x })), unsicher: m.unsicher.map((x) => ({ ...x })) };
 }
+/* Neue Grunddatei (v97, Wunsch des Nutzers 15.12.2026): Claude baut ab und zu strassen.json/punkte.json aus Grunddatei + Änderungen neu
+   (werkzeuge/grunddatei_neu.py) und setzt „stand“ = neuestes updatedAt der übernommenen Änderungen – in strassen.json und im dann leeren
+   aenderungen.json. Änderungen bis zu diesem Stand stecken in der Grunddatei: Milon wirft sie weg (auch aus dem Gerätespeicher), damit
+   kein Gerät sie wieder hochlädt. Kommt beim Abgleich ein neuerer Stand an, holt Milon die Grunddatei sofort neu. */
+const rkT = (s) => (s ? Date.parse(s) || 0 : 0);
+function rkStand(...more) {
+  return [rkData.strassen?.stand, rkAendMem?.stand, store.get(RK_KEYS.aend, null)?.stand, ...more].reduce((a, s) => (rkT(s) > rkT(a) ? s : a), '');
+}
+const rkCut = (list = [], stand) => (stand ? list.filter((x) => rkT(x.updatedAt) > rkT(stand)) : list);
 function rkMergeList(a = [], b = []) {
   const by = new Map();
   for (const x of [...a, ...b]) {
@@ -144,8 +151,10 @@ function rkMergeList(a = [], b = []) {
   return [...by.values()].sort((x, y) => String(x.id).localeCompare(String(y.id)));
 }
 function rkMergeAend(local, remote) {
-  return { app: 'milon-radkarte', version: 1, strassen: rkMergeList(local?.strassen, remote?.strassen), punkte: rkMergeList(local?.punkte, remote?.punkte),
-    unsicher: rkMergeList(local?.unsicher, remote?.unsicher) };
+  const stand = rkStand(local?.stand, remote?.stand);
+  return { app: 'milon-radkarte', version: 1, ...(stand ? { stand } : {}),
+    strassen: rkCut(rkMergeList(local?.strassen, remote?.strassen), stand), punkte: rkCut(rkMergeList(local?.punkte, remote?.punkte), stand),
+    unsicher: rkCut(rkMergeList(local?.unsicher, remote?.unsicher), stand) };
 }
 const rkAendKey = (a) => JSON.stringify([a?.strassen || [], a?.punkte || [], a?.unsicher || []].map((l) => l.map((x) => [x.id, x.updatedAt]).sort()));
 function rkSaveAend(a) {
@@ -171,6 +180,11 @@ async function rkSyncAend() {
     const merged = rkMergeAend(rkAend(), res.data);   // während des Abgleichs Gespeichertes nicht verlieren
     rkAendMem = merged;
     store.set(RK_KEYS.aend, merged);
+    if (rkT(res.data?.stand) > rkT(rkData.strassen?.stand)) {   // neue Grunddatei bei GitHub → sofort holen
+      await rkLoad({ force: true });
+      rkSetSyncNote();
+      return true;
+    }
     const done = rkAendKey(merged) === rkAendKey(res.data);
     if (done) store.set(RK_KEYS.dirty, false);
     rkSyncState.ok = done ? new Date() : null; rkSyncState.err = '';
@@ -272,6 +286,7 @@ function rkEffective() {
   const pts = [
     ...(p.x || []).filter((x) => !ptChanged.has(x.id)).map((x) => ({ ...x, k: 'x' })),
     ...(p.texte || []).filter((x) => !ptChanged.has(x.id)).map((x) => ({ ...x, k: 'notiz' })),
+    ...(p.bergauf || []).filter((x) => !ptChanged.has(x.id)).map((x) => ({ ...x, k: 'bergauf' })),   // v97: Pfeile aus Milon in der Grunddatei
     ...a.punkte.filter((x) => !x.deleted && x.k !== 'zeichen'),
   ];
   const zeichen = (p.zeichen || []).filter((z) => !z.id || !ptChanged.has(z.id));
@@ -334,7 +349,7 @@ function rkInfoHtml() {
   const own = rkAend().strassen.filter((x) => !x.deleted).length + rkAend().punkte.filter((x) => !x.deleted).length;
   return `${rkStatus ? `<p class="small bad">${esc(rkStatus)}</p>` : ''}
     <section class="tile rk-legend"><h2 class="section-title">Ebenen</h2><div class="rk-layers">${rows}</div>
-      <p class="small muted rk-foot">Bewertungen aus deiner Zeichnung (auf die Straßen gelegt am 14.12.2026)${own ? ` und ${own} Änderungen aus Milon` : ''}${hmDate ? ` · Heatmap Stand ${esc(new Date(hmDate).toLocaleDateString('de-DE'))}, wird alle 2 Wochen in der Wochenauswertung erneuert` : ''}.
+      <p class="small muted rk-foot">Bewertungen aus deiner Zeichnung (auf die Straßen gelegt am 14.12.2026)${rkData.strassen?.stand ? ` mit allen Änderungen bis ${esc(new Date(rkData.strassen.stand).toLocaleDateString('de-DE'))}` : ''}${own ? ` und ${own} neuen Änderungen aus Milon` : ''}${hmDate ? ` · Heatmap Stand ${esc(new Date(hmDate).toLocaleDateString('de-DE'))}, wird alle 2 Wochen in der Wochenauswertung erneuert` : ''}.
       Bearbeiten: oben „Strecke“ oder „Punkt“ wählen. Straßennetz © OpenStreetMap-Mitwirkende.</p>
       ${rkUHtml()}
       <p class="small muted" id="rk-syncnote"></p></section>`;
