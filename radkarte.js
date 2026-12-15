@@ -15,7 +15,7 @@ const RK_KEYS = {
   aend: 'milon.radkarte.aenderungen.v1', dirty: 'milon.radkarte.dirty.v1',
 };
 const RK_REFRESH_MS = 6 * 3600 * 1000;       // höchstens alle 6 h neu bei GitHub nachsehen
-const RK_V = 94;                             // für ?v= der Leaflet-Dateien
+const RK_V = 95;                             // für ?v= der Leaflet-Dateien
 
 // Farben aus der Zeichnung (Radkarte.pdf, Stiftfarben in GoodNotes); Heatmap Rad rot (v89, Wunsch des Nutzers: grau war nicht zu sehen)
 const RK_COL = {
@@ -908,6 +908,11 @@ function handleRkAction(act, el) {
   else if (act === 'rk-u-prev') rkUStep(-1);
   else if (act === 'rk-u-anders') rkUAnders();
   else if (act === 'rk-u-ganz') rkUTeil('ganz');
+  else if (act === 'rk-u-mz') { if (rkU.mz) rkU.mz.on = !rkU.mz.on; rkUShow(); }
+  else if (act === 'rk-u-mb') rkUMisch('ganz', el.dataset.b || null, !!rkU.mz?.on);
+  else if (act === 'rk-u-mzganz') rkUMisch('ganz', undefined, true);
+  else if (act === 'rk-u-mzweg') rkUMisch('weg', undefined, false);
+  else if (act === 'rk-u-mlassen') rkUMisch('lassen');
   else if (act === 'rk-u-lassen') rkUTeil('lassen');
   else if (act === 'rk-u-teilweg') rkUTeil('weg');
   else if (act === 'rk-u-back') { const id = rkU.pending?.id; rkU.pending = null; rkUList(id); }
@@ -931,7 +936,8 @@ const RK_WHY = {
 /* v94 (Wunsch des Nutzers 15.12.2026): dazu teilweise gefärbte Abschnitte (unsicher.json → teil[], werkzeuge/teilweise.py):
    Ganz färben / So lassen / Stück entfernen – Entscheidung ebenfalls in aenderungen.json → unsicher[] (s ganz | lassen | weg). */
 function rkUAll() {
-  return [...(rkData.unsicher?.items || []), ...(rkData.unsicher?.teil || []).map((t) => ((t.art = 'teil'), t))];
+  return [...(rkData.unsicher?.items || []), ...(rkData.unsicher?.teil || []).map((t) => ((t.art = 'teil'), t)),
+    ...(rkData.unsicher?.misch || []).map((t) => ((t.art = 'misch'), t))];   // v95: zwei Bewertungen / Zusatz nur auf einem Teil
 }
 const rkUPts = (e) => (e._d ||= rkDecode(e.d || e.p));
 function rkUOpenItems() {
@@ -979,6 +985,7 @@ function rkUShow() {
   const e = rkUAll().find((x) => x.id === rkU.cur);
   if (!e) return;
   if (e.art === 'teil') { rkUShowTeil(e); return; }
+  if (e.art === 'misch') { rkUShowMisch(e); return; }
   const d = rkUPts(e);
   const col = RK_COL[e.cat] || '#888888';
   const ref = rkG('uref');
@@ -1051,6 +1058,60 @@ function rkUShowTeil(e) {
     </div>
     ${rkUNav()}`);
   rkUFit(L.latLngBounds(d));
+}
+/* v95 (Wunsch des Nutzers 15.12.2026): Abschnitt ganz gefärbt, aber zwei Bewertungen (bklar false) und/oder ein Zusatz (zc) nur auf einem Teil. */
+function rkUShowMisch(e) {
+  const d = rkUPts(e);
+  const ref = rkG('uref');
+  ref.clearLayers();
+  rkLine(d, { color: '#1e1c19', weight: 15, opacity: 0.3, interactive: false }).addTo(ref);
+  rkLine(d, { color: '#ffffff', weight: 2, opacity: 0.95, dashArray: '6 6', interactive: false }).addTo(ref);
+  const sel = rkG('sel');
+  sel.clearLayers();
+  const byId = new Map((rkData.strassen?.items || []).map((it) => [it.id, it]));
+  for (const it of e.items.map((id) => byId.get(id)).filter(Boolean)) {
+    const pts = rkDecode(it.p);
+    if (e.zc && (it.z || []).includes(e.zc)) rkLine(pts, { color: RK_COL[e.zc], weight: 14, opacity: 0.95, interactive: false }).addTo(sel);
+    rkLine(pts, { color: '#1e1c19', weight: 8, opacity: 0.5, interactive: false }).addTo(sel);
+    rkLine(pts, { color: RK_COL[it.b] || '#bbbbbb', weight: 5, opacity: 1, interactive: false }).addTo(sel);
+  }
+  rkApplyLayers();
+  if (rkU.mz?.id !== e.id) rkU.mz = { id: e.id, on: !!e.zc && e.zc_m >= e.m / 2 };
+  const n = rkU.order.length, i = rkU.order.indexOf(e.id) + 1;
+  const bName = (b) => (b ? RK_NAME[b] : 'ohne Bewertung');
+  const lines = [];
+  if (!e.bklar) lines.push(e.bs.map(([b, m]) => `${esc(bName(b))} ${m} m`).join(', '));
+  if (e.zc) lines.push(`„${esc(RK_NAME[e.zc])}“ nur auf ${e.zc_m} von ${Math.round(e.m)} m`);
+  const head = !e.bklar ? 'zwei Bewertungen' : 'Zusatz nur teilweise';
+  const btns = !e.bklar
+    ? `${e.zc ? `<div class="rk-chips"><button class="rk-chip ${rkU.mz.on ? 'is-on' : ''}" data-act="rk-u-mz"><i style="--c:${RK_COL[e.zc]}"></i>${esc(RK_NAME[e.zc])} für ganzen Abschnitt</button></div>` : ''}
+      <div class="btn-row">${e.bs.map(([b]) => `<button class="btn btn-sm" data-act="rk-u-mb" data-b="${b || ''}">Ganz: ${esc(bName(b))}</button>`).join('')}
+        <button class="btn btn-sm" data-act="rk-u-mlassen">So lassen</button></div>`
+    : `<div class="btn-row"><button class="btn btn-sm" data-act="rk-u-mzganz">Zusatz ganz</button>
+        <button class="btn btn-sm" data-act="rk-u-mlassen">So lassen</button>
+        <button class="btn btn-sm btn-danger" data-act="rk-u-mzweg">Zusatz entfernen</button></div>`;
+  rkPanel(`<div class="rk-ph"><b>Stelle ${i} von ${n} · ${head}</b>
+      <div class="small muted">${e.name ? `${esc(e.name)}, ${rkKm(e.m)} km: ` : `${rkKm(e.m)} km: `}${lines.join(' · ')}</div></div>
+    ${btns}
+    ${rkUNav()}`);
+  rkUFit(L.latLngBounds(d));
+}
+/** b: gewählte Bewertung (undefined = die schon klare), zc: Zusatz dazu ja/nein; s = Entscheidung für unsicher[]. */
+function rkUMisch(s, b, zc) {
+  const e = rkUAll().find((x) => x.id === rkU.cur);
+  if (!e) return;
+  const a = rkAend();
+  if (s !== 'lassen') {
+    const bb = b === undefined ? e.b : b;
+    const z = [...new Set([...(e.zfix || []), ...(zc && e.zc ? [e.zc] : [])])].sort();
+    a.strassen = a.strassen.filter((x) => x.id !== e.lid);
+    a.strassen.push({ id: e.lid, ...(bb ? { b: bb } : {}), ...(z.length ? { z } : {}), ...(e.n ? { n: e.n } : {}), ...(e.name ? { name: e.name } : {}),
+      p: e.p, m: e.m, src: 'milon', updatedAt: new Date().toISOString() });
+  }
+  rkUMark(a, e.id, s);
+  rkSaveAend(a);
+  rkDrawData();
+  rkUList(e.id);
 }
 function rkUTeil(s) {
   const e = rkUAll().find((x) => x.id === rkU.cur);
