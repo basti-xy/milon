@@ -15,21 +15,23 @@ const RK_KEYS = {
   aend: 'milon.radkarte.aenderungen.v1', dirty: 'milon.radkarte.dirty.v1',
 };
 const RK_REFRESH_MS = 6 * 3600 * 1000;       // höchstens alle 6 h neu bei GitHub nachsehen
-const RK_V = 91;                             // für ?v= der Leaflet-Dateien
+const RK_V = 92;                             // für ?v= der Leaflet-Dateien
 
 // Farben aus der Zeichnung (Radkarte.pdf, Stiftfarben in GoodNotes); Heatmap Rad rot (v89, Wunsch des Nutzers: grau war nicht zu sehen)
 const RK_COL = {
   sehr_gut: '#2eff00', gut: '#b0ff00', naja: '#00a300', viel_los: '#ffff26', unbekannt: '#249cff',
   tt: '#ff59c4', pflaster: '#a33d00', radweg: '#03458f', x: '#ff2921', bergauf: '#ffa612', notiz: '#17d9ff',
   laufen: '#7a00d0', heat_rad: '#d1002f',
+  gravel: '#c8a165', verkehr: '#ffff26',   // v92 (Wunsch des Nutzers 15.12.2026): Gravel sandfarben (eigene Wahl Claude), mehr Verkehr = gelb wie in der Zeichnung
 };
 const RK_NAME = {
   sehr_gut: 'Sehr gut', gut: 'Gut', naja: 'Naja', viel_los: 'Viel los', unbekannt: 'Unbekannt (??)',
-  tt: 'TT-tauglich', pflaster: 'Gepflastert', radweg: 'Radweg',
+  tt: 'TT-tauglich', pflaster: 'Gepflastert', radweg: 'Radweg', gravel: 'Gravel', verkehr: 'Mehr Verkehr',
 };
 const RK_HINT = {
   sehr_gut: '', gut: '', naja: '', viel_los: 'eher meiden, muss aber nicht',
   unbekannt: 'noch nicht gefahren oder nicht mehr gewusst', tt: '', pflaster: 'mit dem Rennrad nicht schön', radweg: '',
+  gravel: 'Schotter oder Feldweg', verkehr: 'etwas mehr befahren',
 };
 // Ebenen: id, Titel, Farbe, Strichart für die Legende, an beim ersten Öffnen
 const RK_LAYERS = [
@@ -41,6 +43,8 @@ const RK_LAYERS = [
   ['tt', 'TT', RK_COL.tt, 'dash', true],
   ['pflaster', 'Gepflastert', RK_COL.pflaster, 'thick', true],
   ['radweg', 'Radweg', RK_COL.radweg, 'thick', true],
+  ['gravel', 'Gravel', RK_COL.gravel, 'gravel', true],
+  ['verkehr', 'Mehr Verkehr', RK_COL.verkehr, 'halo', true],
   ['x', 'Meiden (X)', RK_COL.x, 'x', true],
   ['bergauf', 'Bergauf', RK_COL.bergauf, 'line', true],
   ['notizen', 'Notizen', RK_COL.notiz, 'line', true],
@@ -51,7 +55,15 @@ const RK_LAYERS = [
 ];
 const RK_QUAL = ['unbekannt', 'viel_los', 'naja', 'gut', 'sehr_gut'];   // Zeichenreihenfolge: gute Straßen oben
 const RK_RATE = ['sehr_gut', 'gut', 'naja', 'viel_los', 'unbekannt'];   // Reihenfolge im Bearbeiten-Feld
-const RK_EXTRA = ['tt', 'pflaster', 'radweg'];
+const RK_EXTRA = ['tt', 'pflaster', 'radweg', 'gravel', 'verkehr'];
+// Zusätze: Zeichenstil auf der Karte; „mehr Verkehr“ = gelber Rand unter der farbigen Linie (gelb neben der Straße wie in der Zeichnung)
+const RK_EXTRA_STYLE = {
+  verkehr: { color: RK_COL.verkehr, weight: 13, opacity: 0.95 },
+  pflaster: { color: RK_COL.pflaster, weight: 9, opacity: 0.7 },
+  radweg: { color: RK_COL.radweg, weight: 9, opacity: 0.7 },
+  gravel: { color: RK_COL.gravel, weight: 7, dashArray: '3 6', opacity: 0.95 },
+  tt: { color: RK_COL.tt, weight: 3, dashArray: '9 6' },
+};
 const RK_PT_NAME = { x: 'Meiden (X)', notiz: 'Notiz', bergauf: 'Bergauf' };
 // Wegsuche: Umweg-Faktor je Straßenart (h aus netz/: p Haupt-, s Staats-, t Kreisstraße, u Neben-, r Wohnstraße, c Radweg,
 // a asphaltierter Wirtschaftsweg, x sonstiger Weg) – Annahme Claude 14.12.2026: lieber Straße als Feldweg, große Straßen etwas meiden
@@ -246,9 +258,10 @@ function rkEffective() {
   const pts = [
     ...(p.x || []).filter((x) => !ptChanged.has(x.id)).map((x) => ({ ...x, k: 'x' })),
     ...(p.texte || []).filter((x) => !ptChanged.has(x.id)).map((x) => ({ ...x, k: 'notiz' })),
-    ...a.punkte.filter((x) => !x.deleted),
+    ...a.punkte.filter((x) => !x.deleted && x.k !== 'zeichen'),
   ];
-  return { items: [...base, ...own], pts };
+  const zeichen = (p.zeichen || []).filter((z) => !z.id || !ptChanged.has(z.id));
+  return { items: [...base, ...own], pts, zeichen };
 }
 
 /* ---------- Seite ---------- */
@@ -334,10 +347,6 @@ function rkBuildMap() {
   for (const l of rkData.strassen.laufen || []) {
     rkLine(rkDecode(l.p), { color: RK_COL.laufen, weight: 3, dashArray: '2 5', opacity: 0.9 }).on('click', rkLayerClick(rkPopup({ lauf: true, m: l.m }))).addTo(rkG('laufen'));
   }
-  for (const z of rkData.punkte?.zeichen || []) {
-    const id = z.k === 'bergauf' ? 'bergauf' : 'notizen';
-    rkLine(rkDecode(z.p), { color: z.c, weight: Math.max(2, Math.min(4, z.w * 1.4)), opacity: 0.95, interactive: false }).addTo(rkG(id));
-  }
   rkDrawData();
   if (view?.c) rkMap.setView(view.c, view.z);
   else {
@@ -368,7 +377,7 @@ function rkLine(pts, opt) { return L.polyline(pts, { renderer: rkMap.rkRenderer,
 /** Bewertungen und Punkte (veränderlich) neu zeichnen. */
 function rkDrawData() {
   if (!rkMap) return;
-  const DYN = [...RK_QUAL, ...RK_EXTRA, 'unsicher', 'x', 'pts_notiz', 'pts_bergauf'];
+  const DYN = [...RK_QUAL, ...RK_EXTRA, 'unsicher', 'x', 'pts_notiz', 'pts_bergauf', 'bergauf', 'notizen'];
   for (const id of Object.keys(rkGroups)) {
     if (DYN.includes(id) || id.startsWith('unsicher_')) { rkGroups[id].clearLayers(); }
   }
@@ -379,12 +388,15 @@ function rkDrawData() {
       rkLine(rkDecode(it.p), { color: RK_COL[q], weight: 5, opacity: 0.95 }).on('click', rkLayerClick(rkPopup(it))).addTo(rkG(it.u ? 'unsicher_q_' + q : q));
     }
   }
-  for (const z of ['pflaster', 'radweg', 'tt']) {
+  for (const z of Object.keys(RK_EXTRA_STYLE)) {
     for (const it of eff.items) {
       if (!(it.z || []).includes(z)) continue;
-      const opt = z === 'tt' ? { color: RK_COL.tt, weight: 3, dashArray: '9 6' } : { color: RK_COL[z], weight: 9, opacity: 0.7 };
-      rkLine(rkDecode(it.p), opt).on('click', rkLayerClick(rkPopup(it))).addTo(rkG(it.u ? 'unsicher_z_' + z : z));
+      rkLine(rkDecode(it.p), RK_EXTRA_STYLE[z]).on('click', rkLayerClick(rkPopup(it))).addTo(rkG(it.u ? 'unsicher_z_' + z : z));
     }
+  }
+  for (const z of eff.zeichen) {
+    z._pts ||= rkDecode(z.p);
+    rkLine(z._pts, { color: z.c, weight: Math.max(2, Math.min(4, z.w * 1.4)), opacity: 0.95, interactive: false }).addTo(rkG(z.k === 'bergauf' ? 'bergauf' : 'notizen'));
   }
   for (const it of eff.items) {
     if (!it.u) continue;
@@ -427,8 +439,8 @@ function rkApplyLayers() {
   if (on.bergauf) want.add('pts_bergauf');
   if (on.notizen) want.add('pts_notiz');
   if (rkEdit.mode !== 'view') { want.add('netz'); want.add('sel'); }
-  const order = ['heat_rad', 'heat_lauf', 'netz', 'laufen', ...RK_QUAL.flatMap((q) => ['unsicher_q_' + q, q]),
-    ...['pflaster', 'radweg', 'tt'].flatMap((z) => ['unsicher_z_' + z, z]), 'unsicher', 'sel', 'bergauf', 'notizen', 'pts_bergauf', 'pts_notiz', 'x'];
+  const order = ['heat_rad', 'heat_lauf', 'netz', 'laufen', 'unsicher_z_verkehr', 'verkehr', ...RK_QUAL.flatMap((q) => ['unsicher_q_' + q, q]),
+    ...['pflaster', 'radweg', 'gravel', 'tt'].flatMap((z) => ['unsicher_z_' + z, z]), 'unsicher', 'sel', 'bergauf', 'notizen', 'pts_bergauf', 'pts_notiz', 'x'];
   for (const id of order) { const g = rkGroups[id]; if (g && rkMap.hasLayer(g)) rkMap.removeLayer(g); }
   for (const id of order) if (want.has(id) && rkGroups[id]) rkGroups[id].addTo(rkMap);   // in Reihenfolge = richtige Stapelung
 }
@@ -582,11 +594,11 @@ function rkSetMode(mode) {
   rkShowNet();
 }
 function rkHint() {
-  if (rkEdit.mode === 'view' || rkEdit.sel.length || rkEdit.pt) return;
+  if (rkEdit.mode === 'view' || rkEdit.sel.length || rkEdit.pt || rkEdit.zeichen) return;
   const low = rkMap && rkMap.getZoom() < 14;
   const t = rkEdit.mode === 'strecke'
     ? (low ? 'Näher heranzoomen – dann erscheinen die Straßen zum Antippen.' : 'Tippe auf eine Straße. Tippst du danach eine zweite an, nimmt Milon den Weg dazwischen.')
-    : 'Tippe auf die Stelle für ein X, eine Notiz oder einen Bergauf-Pfeil – oder auf einen vorhandenen Punkt, um ihn zu ändern.';
+    : 'Tippe auf die Stelle für ein X, eine Notiz oder einen Bergauf-Pfeil – auf einen vorhandenen Punkt, um ihn zu ändern, oder auf Handschrift aus deiner Zeichnung, um sie zu löschen.';
   rkPanel(`<p class="small rk-hint">${esc(t)}</p><div class="btn-row"><button class="btn btn-sm btn-ghost" data-act="rk-mode" data-mode="view">Fertig</button></div>`);
 }
 function rkPanel(html) {
@@ -716,9 +728,60 @@ function rkNearestPoint(latlng) {
   }
   return best;
 }
-async function rkNewPoint(latlng) {
-  const near = rkNearestPoint(latlng);
+/** Handgeschriebene Gruppe (Wort, Pfeil) aus der Zeichnung beim Tipp-Punkt, höchstens 16 px entfernt; nur sichtbare Ebenen. */
+function rkNearestZeichen(latlng) {
+  const on = rkOn();
+  const P = rkMap.latLngToLayerPoint(latlng);
+  let best = null, bd = 16;
+  for (const z of rkEffective().zeichen) {
+    if (!z.id || !on[z.k === 'bergauf' ? 'bergauf' : 'notizen']) continue;
+    const pts = (z._pts ||= rkDecode(z.p)).map((q) => rkMap.latLngToLayerPoint(q));
+    for (let i = 1; i < pts.length; i++) {
+      const d = L.LineUtil.pointToSegmentDistance(P, pts[i - 1], pts[i]);
+      if (d < bd) { bd = d; best = z; }
+    }
+  }
+  return best;
+}
+function rkZeichenPanel(z, latlng) {
+  const grp = rkEffective().zeichen.filter((x) => x.id === z.id);
+  rkEdit.pt = null;
+  rkEdit.zeichen = { id: z.id, k: z.k, latlng, n: grp.length };
+  const g = rkG('sel');
+  g.clearLayers();
+  for (const x of grp) {
+    rkLine(x._pts ||= rkDecode(x.p), { color: '#1e1c19', weight: 10, opacity: 0.35, interactive: false }).addTo(g);
+    rkLine(x._pts, { color: '#ffffff', weight: 2, opacity: 0.95, dashArray: '4 4', interactive: false }).addTo(g);
+  }
+  rkApplyLayers();
+  const what = z.k === 'bergauf' ? 'Bergauf-Pfeil' : z.k === 'schrift' ? 'Schrift' : 'Notiz';
+  rkPanel(`<div class="rk-ph"><b>${what} aus deiner Zeichnung</b>
+      <div class="small muted">${grp.length} ${grp.length === 1 ? 'Strich' : 'Striche'} – Löschen entfernt alle markierten zusammen.</div></div>
+    <div class="btn-row">
+      <button class="btn btn-sm btn-danger" data-act="rk-del-z">Löschen</button>
+      <button class="btn btn-sm" data-act="rk-z-new">Neuer Punkt hier</button>
+      <button class="btn btn-sm btn-ghost" data-act="rk-cancel">Abbrechen</button>
+    </div>`);
+  rkKeepVisible(latlng);
+}
+function rkDeleteZeichen() {
+  const z = rkEdit.zeichen;
+  if (!z) return;
+  const a = rkAend();
+  a.punkte = a.punkte.filter((x) => x.id !== z.id);
+  a.punkte.push({ id: z.id, k: 'zeichen', deleted: true, lat: Math.round(z.latlng.lat * 1e5) / 1e5, lon: Math.round(z.latlng.lng * 1e5) / 1e5, src: 'milon', updatedAt: new Date().toISOString() });
+  rkSaveAend(a);
+  rkEdit.zeichen = null;
+  rkG('sel').clearLayers();
+  rkDrawData();
+  rkPanel(''); rkHint();
+}
+async function rkNewPoint(latlng, force = false) {
+  const near = force ? null : rkNearestPoint(latlng);
   if (near) { rkEditPoint(near); return; }
+  const zn = force ? null : rkNearestZeichen(latlng);
+  if (zn) { rkZeichenPanel(zn, latlng); return; }
+  rkEdit.zeichen = null;
   const r = await rkBearingAt(latlng);
   rkEdit.pt = { id: `m${Date.now().toString(36)}`, k: 'x', lat: Math.round(latlng.lat * 1e5) / 1e5, lon: Math.round(latlng.lng * 1e5) / 1e5, t: '', r, isNew: true };
   rkPointPanel();
@@ -812,8 +875,10 @@ function handleRkAction(act, el) {
     rkPointPanel();
   } else if (act === 'rk-save-pt') rkSavePoint(false);
   else if (act === 'rk-del-pt') rkSavePoint(true);
+  else if (act === 'rk-del-z') rkDeleteZeichen();
+  else if (act === 'rk-z-new') { const ll = rkEdit.zeichen?.latlng; rkEdit.zeichen = null; if (ll) rkNewPoint(ll, true); }
   else if (act === 'rk-cancel') {
-    rkEdit.sel = []; rkEdit.form = null; rkEdit.pt = null;
+    rkEdit.sel = []; rkEdit.form = null; rkEdit.pt = null; rkEdit.zeichen = null;
     rkG('sel').clearLayers();
     rkPanel(''); rkHint();
   }
