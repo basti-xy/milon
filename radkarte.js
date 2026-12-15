@@ -11,7 +11,7 @@ const RK_FILES = { strassen: 'radkarte/strassen.json', punkte: 'radkarte/punkte.
 const RK_AEND_PATH = 'radkarte/aenderungen.json';
 const RK_CACHE = 'milon-radkarte';            // eigener Speicher – der Service Worker löscht nur milon-v…
 const RK_KEYS = {
-  ebenen: 'milon.radkarte.ebenen.v1', view: 'milon.radkarte.view.v1', bg: 'milon.radkarte.bg.v1', checked: 'milon.radkarte.checked.v1',
+  ebenen: 'milon.radkarte.ebenen.v1', view: 'milon.radkarte.view.v1', bg: 'milon.radkarte.bg.v1', checkedV: 'milon.radkarte.checked-v.v1', checked: 'milon.radkarte.checked.v1',
   aend: 'milon.radkarte.aenderungen.v1', dirty: 'milon.radkarte.dirty.v1',
 };
 const RK_REFRESH_MS = 6 * 3600 * 1000;       // höchstens alle 6 h neu bei GitHub nachsehen
@@ -99,7 +99,8 @@ async function rkLoad({ force = false } = {}) {
   if (!gh) { rkStatus = 'Ohne Verbindung zum Daten-Repository gibt es keine Radkarte.'; return; }
   const last = store.get(RK_KEYS.checked, 0);
   const have = Object.keys(RK_FILES).every((k) => rkData[k]);
-  if (!force && have && Date.now() - last < RK_REFRESH_MS) return;
+  const newApp = store.get(RK_KEYS.checkedV, 0) !== RK_V;      // neue Milon-Version: Daten einmal sofort neu holen (z. B. neue Zusätze)
+  if (!force && !newApp && have && Date.now() - last < RK_REFRESH_MS) return;
   try {
     const got = await Promise.all(Object.entries(RK_FILES).map(async ([k, path]) => [k, await GHSync.readFile(gh, path)]));
     for (const [k, r] of got) {
@@ -108,6 +109,7 @@ async function rkLoad({ force = false } = {}) {
       await rkCachePut(k, r.data);
     }
     store.set(RK_KEYS.checked, Date.now());
+    store.set(RK_KEYS.checkedV, RK_V);
   } catch (e) {
     rkStatus = have ? 'Offline – gespeicherter Stand.' : `Radkarte nicht geladen: ${e.message || e}`;
   }
