@@ -1280,6 +1280,11 @@ button.ar-old-row { width: 100%; background: transparent; border-left: 0; border
 .rk-sw-dot { background: repeating-linear-gradient(90deg, var(--c) 0 3px, transparent 3px 7px); box-shadow: none; height: 4px; }
 .rk-sw-heat { height: 12px; opacity: .55; box-shadow: none; }
 .rk-sw-gravel { background: repeating-linear-gradient(90deg, var(--c) 0 3px, transparent 3px 8px); box-shadow: none; height: 7px; }
+.rk-u-row { align-items: center; margin-top: 10px; }
+.rk-u-lines { display: grid; gap: 4px; margin: 2px 0 8px; }
+.rk-u-lines span { display: flex; align-items: center; gap: 8px; }
+.rk-u-lines .rk-sw { display: inline-block; }
+.rk-u-sel { background: repeating-linear-gradient(90deg, #fff 0 5px, #1e1c19 5px 9px); height: 6px; }
 .rk-sw-halo { height: 12px; background: linear-gradient(to bottom, var(--c) 0 28%, #b0ff00 28% 72%, var(--c) 72%); }
 .rk-sw-x { width: 22px; height: 22px; background: none; box-shadow: none; position: relative; }
 .rk-sw-x::before { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--c); font-weight: 700; font-size: 16px; }

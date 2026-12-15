@@ -7,7 +7,7 @@
  * Im Code stehen keine Orte. Farben = genau die Farben seiner Zeichnung (Entscheidung des Nutzers 14.12.2026), Laufen lila ohne Bewertung.
  * Leaflet 1.9.4 liegt unter vendor/leaflet und wird erst beim Öffnen der Seite geladen. */
 
-const RK_FILES = { strassen: 'radkarte/strassen.json', punkte: 'radkarte/punkte.json', heatmap: 'radkarte/heatmap.json', netz: 'radkarte/netz/index.json' };
+const RK_FILES = { strassen: 'radkarte/strassen.json', punkte: 'radkarte/punkte.json', heatmap: 'radkarte/heatmap.json', netz: 'radkarte/netz/index.json', unsicher: 'radkarte/unsicher.json' };
 const RK_AEND_PATH = 'radkarte/aenderungen.json';
 const RK_CACHE = 'milon-radkarte';            // eigener Speicher – der Service Worker löscht nur milon-v…
 const RK_KEYS = {
@@ -15,7 +15,7 @@ const RK_KEYS = {
   aend: 'milon.radkarte.aenderungen.v1', dirty: 'milon.radkarte.dirty.v1',
 };
 const RK_REFRESH_MS = 6 * 3600 * 1000;       // höchstens alle 6 h neu bei GitHub nachsehen
-const RK_V = 92;                             // für ?v= der Leaflet-Dateien
+const RK_V = 93;                             // für ?v= der Leaflet-Dateien
 
 // Farben aus der Zeichnung (Radkarte.pdf, Stiftfarben in GoodNotes); Heatmap Rad rot (v89, Wunsch des Nutzers: grau war nicht zu sehen)
 const RK_COL = {
@@ -72,7 +72,8 @@ const RK_COST = { p: 1.25, s: 1.1, t: 1, u: 1, r: 1.05, c: 1.05, a: 1.15, x: 2.5
 let rkMap = null;
 let rkGroups = {};
 let rkBase = null;
-let rkData = { strassen: null, punkte: null, heatmap: null, netz: null };
+let rkData = { strassen: null, punkte: null, heatmap: null, netz: null, unsicher: null };
+let rkU = { order: [], cur: null, pending: null };   // Liste „Unsichere Stellen“ (v93): Reihenfolge, aktuelle Stelle, „Andere Straße“ läuft
 let rkStatus = '';
 let rkNet = { version: '', tiles: new Map(), links: new Map(), adj: new Map(), loading: new Map() };
 let rkEdit = { mode: 'view', sel: [], pt: null, form: null };
@@ -124,13 +125,13 @@ let rkAendMem = null;
 let rkSyncState = { saved: null, ok: null, err: '' };
 function rkAendStored() {
   const a = store.get(RK_KEYS.aend, null);
-  return a && Array.isArray(a.strassen) ? a : { app: 'milon-radkarte', version: 1, strassen: [], punkte: [] };
+  return a && Array.isArray(a.strassen) ? { ...a, unsicher: a.unsicher || [] } : { app: 'milon-radkarte', version: 1, strassen: [], punkte: [], unsicher: [] };
 }
 function rkAend() {
   const s = rkAendStored();
   if (!rkAendMem) return s;
   const m = rkMergeAend(rkAendMem, s);
-  return { ...m, strassen: m.strassen.map((x) => ({ ...x })), punkte: m.punkte.map((x) => ({ ...x })) };
+  return { ...m, strassen: m.strassen.map((x) => ({ ...x })), punkte: m.punkte.map((x) => ({ ...x })), unsicher: m.unsicher.map((x) => ({ ...x })) };
 }
 function rkMergeList(a = [], b = []) {
   const by = new Map();
@@ -141,9 +142,10 @@ function rkMergeList(a = [], b = []) {
   return [...by.values()].sort((x, y) => String(x.id).localeCompare(String(y.id)));
 }
 function rkMergeAend(local, remote) {
-  return { app: 'milon-radkarte', version: 1, strassen: rkMergeList(local?.strassen, remote?.strassen), punkte: rkMergeList(local?.punkte, remote?.punkte) };
+  return { app: 'milon-radkarte', version: 1, strassen: rkMergeList(local?.strassen, remote?.strassen), punkte: rkMergeList(local?.punkte, remote?.punkte),
+    unsicher: rkMergeList(local?.unsicher, remote?.unsicher) };
 }
-const rkAendKey = (a) => JSON.stringify([a?.strassen || [], a?.punkte || []].map((l) => l.map((x) => [x.id, x.updatedAt]).sort()));
+const rkAendKey = (a) => JSON.stringify([a?.strassen || [], a?.punkte || [], a?.unsicher || []].map((l) => l.map((x) => [x.id, x.updatedAt]).sort()));
 function rkSaveAend(a) {
   rkAendMem = rkMergeAend(rkAendMem, a);
   const ok = store.set(RK_KEYS.aend, rkAendMem);
@@ -185,7 +187,7 @@ function rkSetSyncNote() {
   const el = document.getElementById('rk-syncnote');
   if (!el) return;
   const a = rkAend();
-  const n = a.strassen.length + a.punkte.length;
+  const n = a.strassen.length + a.punkte.length + (a.unsicher || []).length;
   if (!n && rkSyncState.saved === null) { el.textContent = ''; return; }
   const parts = [`${n} ${n === 1 ? 'Änderung' : 'Änderungen'} auf diesem Gerät`];
   if (rkSyncState.saved === false) parts.push('Achtung: Gerätespeicher hat nicht alles übernommen');
@@ -253,7 +255,15 @@ function rkOn() {
 function rkEffective() {
   const a = rkAend();
   const changedLinks = new Map(a.strassen.map((x) => [x.id, x]));
-  const base = (rkData.strassen?.items || []).filter((it) => !changedLinks.has(it.l || it.id));
+  // Unsichere Stellen (v93): „Passt“ = Stücke nicht mehr unsicher; „Andere Straße“/„Weglassen“ = unsichere Stücke ausblenden
+  const uDone = new Map(a.unsicher.map((x) => [x.id, x.s]));
+  const uOk = new Set(), uHide = new Set();
+  for (const e of rkData.unsicher?.items || []) {
+    const s = uDone.get(e.id);
+    if (s) for (const id of e.items) (s === 'ok' ? uOk : uHide).add(id);
+  }
+  const base = (rkData.strassen?.items || []).filter((it) => !changedLinks.has(it.l || it.id) && !(it.u && uHide.has(it.id)))
+    .map((it) => (it.u && uOk.has(it.id) ? { ...it, u: undefined } : it));
   const own = a.strassen.filter((x) => !x.deleted && (x.b || (x.z || []).length || x.n));
   const ptChanged = new Map(a.punkte.map((x) => [x.id, x]));
   const p = rkData.punkte || {};
@@ -324,6 +334,7 @@ function rkInfoHtml() {
     <section class="tile rk-legend"><h2 class="section-title">Ebenen</h2><div class="rk-layers">${rows}</div>
       <p class="small muted rk-foot">Bewertungen aus deiner Zeichnung (auf die Straßen gelegt am 14.12.2026)${own ? ` und ${own} Änderungen aus Milon` : ''}${hmDate ? ` · Heatmap Stand ${esc(new Date(hmDate).toLocaleDateString('de-DE'))}, wird alle 2 Wochen in der Wochenauswertung erneuert` : ''}.
       Bearbeiten: oben „Strecke“ oder „Punkt“ wählen. Straßennetz © OpenStreetMap-Mitwirkende.</p>
+      ${rkUHtml()}
       <p class="small muted" id="rk-syncnote"></p></section>`;
 }
 
@@ -441,8 +452,9 @@ function rkApplyLayers() {
   if (on.bergauf) want.add('pts_bergauf');
   if (on.notizen) want.add('pts_notiz');
   if (rkEdit.mode !== 'view') { want.add('netz'); want.add('sel'); }
+  want.add('uref');
   const order = ['heat_rad', 'heat_lauf', 'netz', 'laufen', 'unsicher_z_verkehr', 'verkehr', ...RK_QUAL.flatMap((q) => ['unsicher_q_' + q, q]),
-    ...['pflaster', 'radweg', 'gravel', 'tt'].flatMap((z) => ['unsicher_z_' + z, z]), 'unsicher', 'sel', 'bergauf', 'notizen', 'pts_bergauf', 'pts_notiz', 'x'];
+    ...['pflaster', 'radweg', 'gravel', 'tt'].flatMap((z) => ['unsicher_z_' + z, z]), 'unsicher', 'uref', 'sel', 'bergauf', 'notizen', 'pts_bergauf', 'pts_notiz', 'x'];
   for (const id of order) { const g = rkGroups[id]; if (g && rkMap.hasLayer(g)) rkMap.removeLayer(g); }
   for (const id of order) if (want.has(id) && rkGroups[id]) rkGroups[id].addTo(rkMap);   // in Reihenfolge = richtige Stapelung
 }
@@ -589,6 +601,7 @@ function rkSetMode(mode) {
   rkEdit = { mode, sel: [], pt: null, form: null };
   document.querySelectorAll('[data-act="rk-mode"]').forEach((b) => b.classList.toggle('is-on', b.dataset.mode === mode));
   rkG('sel').clearLayers();
+  if (!rkU.pending) rkG('uref').clearLayers();
   if (rkMap) rkMap.closePopup();
   document.getElementById('rk-map')?.classList.toggle('is-edit', mode !== 'view');
   if (mode === 'view') { rkG('netz').clearLayers(); rkG('netz').rkKeys = ''; rkPanel(''); rkApplyLayers(); return; }
@@ -596,7 +609,12 @@ function rkSetMode(mode) {
   rkShowNet();
 }
 function rkHint() {
-  if (rkEdit.mode === 'view' || rkEdit.sel.length || rkEdit.pt || rkEdit.zeichen) return;
+  if (rkEdit.mode === 'view' || rkEdit.mode === 'unsicher' || rkEdit.sel.length || rkEdit.pt || rkEdit.zeichen) return;
+  if (rkEdit.mode === 'strecke' && rkU.pending) {
+    rkPanel(`<p class="small rk-hint">Tippe Anfang und Ende auf der richtigen Straße – deine Farbe ist schon vorgewählt. Dein Strich ist gestrichelt zu sehen.</p>
+      <div class="btn-row"><button class="btn btn-sm btn-ghost" data-act="rk-u-back">Zurück zur Liste</button></div>`);
+    return;
+  }
   const low = rkMap && rkMap.getZoom() < 14;
   const t = rkEdit.mode === 'strecke'
     ? (low ? 'Näher heranzoomen – dann erscheinen die Straßen zum Antippen.' : 'Tippe auf eine Straße. Tippst du danach eine zweite an, nimmt Milon den Weg dazwischen.')
@@ -611,7 +629,7 @@ function rkPanel(html) {
 }
 
 async function rkOnMapClick(e) {
-  if (rkEdit.mode === 'view') return;
+  if (rkEdit.mode === 'view' || rkEdit.mode === 'unsicher') return;
   if (rkEdit.mode === 'punkt') { rkNewPoint(e.latlng); return; }
   if (rkMap.getZoom() < 14) { rkMap.setView(e.latlng, 15); return; }
   const k = rkTileKey(e.latlng.lat, e.latlng.lng);
@@ -674,6 +692,7 @@ function rkStreckePanel() {
   if (!rkEdit.sel.length) { rkEdit.form = null; rkPanel(''); rkHint(); return; }
   const rs = rkEdit.sel.map(rkLinkRating);
   const same = (f) => rs.every((r) => JSON.stringify(f(r)) === JSON.stringify(f(rs[0])));
+  if (!rkEdit.form && rkU.pending) rkEdit.form = { b: rkU.pending.b, z: [...rkU.pending.z], n: '' };   // „Andere Straße“: Farbe der Zeichnung
   if (!rkEdit.form) {
     rkEdit.form = {
       b: same((r) => r.b) ? rs[0].b : null,
@@ -713,10 +732,13 @@ function rkSaveStrecke(remove = false) {
     a.strassen = a.strassen.filter((x) => x.id !== id);
     a.strassen.push(rec);
   }
+  const fromU = rkU.pending;
+  if (fromU) rkUMark(a, fromU.id, 'anders');
   rkSaveAend(a);
   rkEdit.sel = []; rkEdit.form = null;
   rkDrawSel();
   rkDrawData();
+  if (fromU) { rkU.pending = null; rkUList(fromU.id); return; }
   rkPanel(''); rkHint();
 }
 
@@ -854,7 +876,7 @@ function handleRkAction(act, el) {
     el.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b === el));
     rkSetBase(el.dataset.bg);
   } else if (act === 'rk-mode') {
-    if (rkMap) rkSetMode(el.dataset.mode);
+    if (rkMap) { rkU.pending = null; rkSetMode(el.dataset.mode); }
   } else if (act === 'rk-f-b') {
     rkEdit.form.n = document.getElementById('rk-f-n')?.value || '';
     rkEdit.form.b = rkEdit.form.b === el.dataset.k ? null : el.dataset.k;
@@ -879,11 +901,126 @@ function handleRkAction(act, el) {
   else if (act === 'rk-del-pt') rkSavePoint(true);
   else if (act === 'rk-del-z') rkDeleteZeichen();
   else if (act === 'rk-z-new') { const ll = rkEdit.zeichen?.latlng; rkEdit.zeichen = null; if (ll) rkNewPoint(ll, true); }
+  else if (act === 'rk-u-open') rkUList();
+  else if (act === 'rk-u-ok') rkUDecide('ok');
+  else if (act === 'rk-u-weg') rkUDecide('weg');
+  else if (act === 'rk-u-next') rkUStep(1);
+  else if (act === 'rk-u-prev') rkUStep(-1);
+  else if (act === 'rk-u-anders') rkUAnders();
+  else if (act === 'rk-u-back') { const id = rkU.pending?.id; rkU.pending = null; rkUList(id); }
+  else if (act === 'rk-u-close') { rkU.pending = null; rkSetMode('view'); rkG('uref').clearLayers(); }
   else if (act === 'rk-cancel') {
     rkEdit.sel = []; rkEdit.form = null; rkEdit.pt = null; rkEdit.zeichen = null;
     rkG('sel').clearLayers();
     rkPanel(''); rkHint();
   }
+}
+
+/* ---------- Unsichere Stellen (v93, Idee des Nutzers 14.12.2026, Plan vom 15.12.2026) ----------
+   Striche der Zeichnung, die beim Einrasten nicht sicher zugeordnet wurden (radkarte/unsicher.json): nacheinander ansehen –
+   Passt / Andere Straße / Weglassen / Später. Entscheidung in aenderungen.json → unsicher[] ({ id, s, updatedAt }). */
+const RK_WHY = {
+  'keine GPS-Fahrt': 'Laut GPS bist du dort nie gefahren.',
+  'Länge passt nicht': 'Gezeichnete Länge und Straße passen nicht zusammen.',
+  'weit weg': 'Dein Strich liegt deutlich neben der Straße.',
+  'keine Straße in der Nähe': 'Keine passende Straße in der Nähe gefunden.',
+};
+function rkUOpenItems() {
+  const done = new Set(rkAend().unsicher.map((x) => x.id));
+  return (rkData.unsicher?.items || []).filter((e) => !done.has(e.id));
+}
+function rkUHtml() {
+  const all = rkData.unsicher?.items || [];
+  if (!all.length) return '';
+  const open = rkUOpenItems().length;
+  return `<div class="btn-row rk-u-row">${open ? `<button class="btn btn-sm" data-act="rk-u-open">Unsichere Stellen prüfen (${open} offen)</button>` : ''}
+    <span class="small muted">${open ? `${all.length - open} von ${all.length} erledigt` : `Alle ${all.length} unsicheren Stellen erledigt.`}</span></div>`;
+}
+function rkUMark(a, id, s) {
+  a.unsicher = (a.unsicher || []).filter((x) => x.id !== id);
+  a.unsicher.push({ id, s, updatedAt: new Date().toISOString() });
+}
+/** Liste öffnen (nächste Stelle zum Kartenausschnitt zuerst); keep = bei dieser Stelle bleiben bzw. dort weitermachen. */
+function rkUList(keep) {
+  if (!rkMap) return;
+  const open = rkUOpenItems();
+  if (!open.length) { rkSetMode('view'); rkG('uref').clearLayers(); rkDrawData(); return; }
+  const c = rkMap.getCenter();
+  const dist = (e) => { const d = (e._d ||= rkDecode(e.d)); const q = d[Math.floor(d.length / 2)]; return c.distanceTo(q); };
+  const keepIdx = keep ? rkU.order.indexOf(keep) : -1;
+  if (!keep || keepIdx < 0) rkU.order = open.map((e) => [dist(e), e.id]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+  else rkU.order = rkU.order.filter((id) => id === keep || open.some((e) => e.id === id));
+  const ids = new Set(open.map((e) => e.id));
+  let cur = keep && ids.has(keep) ? keep : null;
+  if (!cur) {                                   // erledigt → die nächste in der Reihenfolge
+    const after = keepIdx >= 0 ? rkU.order.slice(keepIdx).find((id) => ids.has(id)) : null;
+    cur = after || rkU.order.find((id) => ids.has(id));
+  }
+  rkU.order = rkU.order.filter((id) => ids.has(id));
+  rkU.cur = cur;
+  if (rkEdit.mode !== 'unsicher') rkSetMode('unsicher');
+  rkUShow();
+}
+function rkUStep(dir) {
+  const i = rkU.order.indexOf(rkU.cur);
+  rkU.cur = rkU.order[(i + dir + rkU.order.length) % rkU.order.length];
+  rkUShow();
+}
+function rkUShow() {
+  const e = (rkData.unsicher?.items || []).find((x) => x.id === rkU.cur);
+  if (!e) return;
+  const d = (e._d ||= rkDecode(e.d));
+  const col = RK_COL[e.cat] || '#888888';
+  const ref = rkG('uref');
+  ref.clearLayers();
+  rkLine(d, { color: '#1e1c19', weight: 8, opacity: 0.3, interactive: false }).addTo(ref);
+  rkLine(d, { color: col, weight: 4, opacity: 1, dashArray: '8 6', interactive: false }).addTo(ref);
+  const sel = rkG('sel');
+  sel.clearLayers();
+  const byId = new Map((rkData.strassen?.items || []).map((it) => [it.id, it]));
+  const prop = e.items.map((id) => byId.get(id)).filter(Boolean).map((it) => rkDecode(it.p));
+  for (const pts of prop) {
+    rkLine(pts, { color: '#1e1c19', weight: 11, opacity: 0.35, interactive: false }).addTo(sel);
+    rkLine(pts, { color: '#ffffff', weight: 2, opacity: 0.95, dashArray: '6 6', interactive: false }).addTo(sel);
+  }
+  rkApplyLayers();
+  const why = e.why.split(', ').map((w) => RK_WHY[w] || w).join(' ');
+  const n = rkU.order.length, i = rkU.order.indexOf(e.id) + 1;
+  rkPanel(`<div class="rk-ph"><b>Unsichere Stelle ${i} von ${n}</b><div class="small muted">${esc(why)}</div></div>
+    <div class="small rk-u-lines"><span><i class="rk-sw rk-sw-dash" style="--c:${col}"></i> Dein Strich: ${esc(RK_NAME[e.cat] || e.cat)}, ${rkKm(e.m_draw)} km</span>
+      <span>${prop.length ? `<i class="rk-sw rk-u-sel"></i> Mein Vorschlag: ${rkKm(e.m_road)} km` : 'Kein Vorschlag – keine passende Straße gefunden.'}</span></div>
+    <div class="btn-row">
+      ${prop.length ? '<button class="btn btn-sm" data-act="rk-u-ok">Passt</button>' : ''}
+      <button class="btn btn-sm" data-act="rk-u-anders">Andere Straße</button>
+      <button class="btn btn-sm btn-danger" data-act="rk-u-weg">Weglassen</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-sm btn-ghost" data-act="rk-u-prev" aria-label="Vorige Stelle">‹ Zurück</button>
+      <button class="btn btn-sm btn-ghost" data-act="rk-u-next">Später ›</button>
+      <button class="btn btn-sm btn-ghost" data-act="rk-u-close">Schließen</button>
+    </div>`);
+  const panel = document.getElementById('rk-panel');
+  const ph = panel && !panel.hidden ? panel.getBoundingClientRect().height : 0;
+  const wide = window.innerWidth >= 768;
+  const b = L.latLngBounds(d);
+  for (const pts of prop) b.extend(L.latLngBounds(pts));
+  rkMap.fitBounds(b, { paddingTopLeft: [30, 60], paddingBottomRight: [wide ? 440 : 30, wide ? 30 : ph + 30], maxZoom: 17 });
+}
+function rkUDecide(s) {
+  const a = rkAend();
+  rkUMark(a, rkU.cur, s);
+  rkSaveAend(a);
+  rkDrawData();
+  rkUList(rkU.cur);
+}
+function rkUAnders() {
+  const e = (rkData.unsicher?.items || []).find((x) => x.id === rkU.cur);
+  if (!e) return;
+  const isExtra = RK_EXTRA.includes(e.cat);
+  rkU.pending = { id: e.id, b: isExtra ? null : e.cat, z: isExtra ? [e.cat] : [] };
+  rkSetMode('strecke');
+  rkG('sel').clearLayers();
+  rkApplyLayers();
 }
 
 function rkTileHtml() {
