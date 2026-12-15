@@ -15,7 +15,7 @@ const RK_KEYS = {
   aend: 'milon.radkarte.aenderungen.v1', dirty: 'milon.radkarte.dirty.v1',
 };
 const RK_REFRESH_MS = 6 * 3600 * 1000;       // höchstens alle 6 h neu bei GitHub nachsehen
-const RK_V = 93;                             // für ?v= der Leaflet-Dateien
+const RK_V = 94;                             // für ?v= der Leaflet-Dateien
 
 // Farben aus der Zeichnung (Radkarte.pdf, Stiftfarben in GoodNotes); Heatmap Rad rot (v89, Wunsch des Nutzers: grau war nicht zu sehen)
 const RK_COL = {
@@ -907,6 +907,9 @@ function handleRkAction(act, el) {
   else if (act === 'rk-u-next') rkUStep(1);
   else if (act === 'rk-u-prev') rkUStep(-1);
   else if (act === 'rk-u-anders') rkUAnders();
+  else if (act === 'rk-u-ganz') rkUTeil('ganz');
+  else if (act === 'rk-u-lassen') rkUTeil('lassen');
+  else if (act === 'rk-u-teilweg') rkUTeil('weg');
   else if (act === 'rk-u-back') { const id = rkU.pending?.id; rkU.pending = null; rkUList(id); }
   else if (act === 'rk-u-close') { rkU.pending = null; rkSetMode('view'); rkG('uref').clearLayers(); }
   else if (act === 'rk-cancel') {
@@ -925,16 +928,22 @@ const RK_WHY = {
   'weit weg': 'Dein Strich liegt deutlich neben der Straße.',
   'keine Straße in der Nähe': 'Keine passende Straße in der Nähe gefunden.',
 };
+/* v94 (Wunsch des Nutzers 15.12.2026): dazu teilweise gefärbte Abschnitte (unsicher.json → teil[], werkzeuge/teilweise.py):
+   Ganz färben / So lassen / Stück entfernen – Entscheidung ebenfalls in aenderungen.json → unsicher[] (s ganz | lassen | weg). */
+function rkUAll() {
+  return [...(rkData.unsicher?.items || []), ...(rkData.unsicher?.teil || []).map((t) => ((t.art = 'teil'), t))];
+}
+const rkUPts = (e) => (e._d ||= rkDecode(e.d || e.p));
 function rkUOpenItems() {
   const done = new Set(rkAend().unsicher.map((x) => x.id));
-  return (rkData.unsicher?.items || []).filter((e) => !done.has(e.id));
+  return rkUAll().filter((e) => !done.has(e.id));
 }
 function rkUHtml() {
-  const all = rkData.unsicher?.items || [];
+  const all = rkUAll();
   if (!all.length) return '';
   const open = rkUOpenItems().length;
-  return `<div class="btn-row rk-u-row">${open ? `<button class="btn btn-sm" data-act="rk-u-open">Unsichere Stellen prüfen (${open} offen)</button>` : ''}
-    <span class="small muted">${open ? `${all.length - open} von ${all.length} erledigt` : `Alle ${all.length} unsicheren Stellen erledigt.`}</span></div>`;
+  return `<div class="btn-row rk-u-row">${open ? `<button class="btn btn-sm" data-act="rk-u-open">Stellen prüfen (${open} offen)</button>` : ''}
+    <span class="small muted">${open ? `${all.length - open} von ${all.length} erledigt` : `Alle ${all.length} Stellen erledigt.`}</span></div>`;
 }
 function rkUMark(a, id, s) {
   a.unsicher = (a.unsicher || []).filter((x) => x.id !== id);
@@ -946,7 +955,7 @@ function rkUList(keep) {
   const open = rkUOpenItems();
   if (!open.length) { rkSetMode('view'); rkG('uref').clearLayers(); rkDrawData(); return; }
   const c = rkMap.getCenter();
-  const dist = (e) => { const d = (e._d ||= rkDecode(e.d)); const q = d[Math.floor(d.length / 2)]; return c.distanceTo(q); };
+  const dist = (e) => { const d = rkUPts(e); const q = d[Math.floor(d.length / 2)]; return c.distanceTo(q); };
   const keepIdx = keep ? rkU.order.indexOf(keep) : -1;
   if (!keep || keepIdx < 0) rkU.order = open.map((e) => [dist(e), e.id]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
   else rkU.order = rkU.order.filter((id) => id === keep || open.some((e) => e.id === id));
@@ -967,9 +976,10 @@ function rkUStep(dir) {
   rkUShow();
 }
 function rkUShow() {
-  const e = (rkData.unsicher?.items || []).find((x) => x.id === rkU.cur);
+  const e = rkUAll().find((x) => x.id === rkU.cur);
   if (!e) return;
-  const d = (e._d ||= rkDecode(e.d));
+  if (e.art === 'teil') { rkUShowTeil(e); return; }
+  const d = rkUPts(e);
   const col = RK_COL[e.cat] || '#888888';
   const ref = rkG('uref');
   ref.clearLayers();
@@ -986,7 +996,7 @@ function rkUShow() {
   rkApplyLayers();
   const why = e.why.split(', ').map((w) => RK_WHY[w] || w).join(' ');
   const n = rkU.order.length, i = rkU.order.indexOf(e.id) + 1;
-  rkPanel(`<div class="rk-ph"><b>Unsichere Stelle ${i} von ${n}</b><div class="small muted">${esc(why)}</div></div>
+  rkPanel(`<div class="rk-ph"><b>Stelle ${i} von ${n} · unsicher zugeordnet</b><div class="small muted">${esc(why)}</div></div>
     <div class="small rk-u-lines"><span><i class="rk-sw rk-sw-dash" style="--c:${col}"></i> Dein Strich: ${esc(RK_NAME[e.cat] || e.cat)}, ${rkKm(e.m_draw)} km</span>
       <span>${prop.length ? `<i class="rk-sw rk-u-sel"></i> Mein Vorschlag: ${rkKm(e.m_road)} km` : 'Kein Vorschlag – keine passende Straße gefunden.'}</span></div>
     <div class="btn-row">
@@ -994,17 +1004,70 @@ function rkUShow() {
       <button class="btn btn-sm" data-act="rk-u-anders">Andere Straße</button>
       <button class="btn btn-sm btn-danger" data-act="rk-u-weg">Weglassen</button>
     </div>
-    <div class="btn-row">
-      <button class="btn btn-sm btn-ghost" data-act="rk-u-prev" aria-label="Vorige Stelle">‹ Zurück</button>
-      <button class="btn btn-sm btn-ghost" data-act="rk-u-next">Später ›</button>
-      <button class="btn btn-sm btn-ghost" data-act="rk-u-close">Schließen</button>
-    </div>`);
+    ${rkUNav()}`);
+  const b = L.latLngBounds(d);
+  for (const pts of prop) b.extend(L.latLngBounds(pts));
+  rkUFit(b);
+}
+function rkUFit(b) {
   const panel = document.getElementById('rk-panel');
   const ph = panel && !panel.hidden ? panel.getBoundingClientRect().height : 0;
   const wide = window.innerWidth >= 768;
-  const b = L.latLngBounds(d);
-  for (const pts of prop) b.extend(L.latLngBounds(pts));
   rkMap.fitBounds(b, { paddingTopLeft: [30, 60], paddingBottomRight: [wide ? 440 : 30, wide ? 30 : ph + 30], maxZoom: 17 });
+}
+const rkUNav = () => `<div class="btn-row">
+      <button class="btn btn-sm btn-ghost" data-act="rk-u-prev" aria-label="Vorige Stelle">‹ Zurück</button>
+      <button class="btn btn-sm btn-ghost" data-act="rk-u-next">Später ›</button>
+      <button class="btn btn-sm btn-ghost" data-act="rk-u-close">Schließen</button>
+    </div>`;
+/** Teilweise gefärbter Abschnitt: ganzer Abschnitt weiß gestrichelt, gefärbter Teil hervorgehoben. */
+function rkUShowTeil(e) {
+  const d = rkUPts(e);
+  const key = e.b || e.z?.[0] || 'unbekannt';
+  const col = RK_COL[key] || '#888888';
+  const ref = rkG('uref');
+  ref.clearLayers();
+  rkLine(d, { color: '#1e1c19', weight: 11, opacity: 0.35, interactive: false }).addTo(ref);
+  rkLine(d, { color: '#ffffff', weight: 2, opacity: 0.95, dashArray: '6 6', interactive: false }).addTo(ref);
+  const sel = rkG('sel');
+  sel.clearLayers();
+  const byId = new Map((rkData.strassen?.items || []).map((it) => [it.id, it]));
+  for (const it of e.items.map((id) => byId.get(id)).filter(Boolean)) {
+    const pts = rkDecode(it.p);
+    rkLine(pts, { color: '#1e1c19', weight: 9, opacity: 0.5, interactive: false }).addTo(sel);
+    rkLine(pts, { color: col, weight: 6, opacity: 1, interactive: false }).addTo(sel);
+  }
+  rkApplyLayers();
+  const n = rkU.order.length, i = rkU.order.indexOf(e.id) + 1;
+  const what = [e.b ? RK_NAME[e.b] : null, ...(e.z || []).map((z) => RK_NAME[z])].filter(Boolean).join(' + ');
+  rkPanel(`<div class="rk-ph"><b>Stelle ${i} von ${n} · nur teilweise gefärbt</b>
+      <div class="small muted">Nur ${Math.round(e.m_bunt)} von ${Math.round(e.m)} m dieses Abschnitts${e.name ? ` (${esc(e.name)})` : ''} haben deine Farbe – gilt sie für den ganzen?</div></div>
+    <div class="small rk-u-lines"><span><i class="rk-sw" style="--c:${col}"></i> Gefärbt: ${esc(what)}</span>
+      <span><i class="rk-sw rk-u-sel"></i> Ganzer Abschnitt: ${rkKm(e.m)} km</span></div>
+    <div class="btn-row">
+      <button class="btn btn-sm" data-act="rk-u-ganz">Ganz färben</button>
+      <button class="btn btn-sm" data-act="rk-u-lassen">So lassen</button>
+      <button class="btn btn-sm btn-danger" data-act="rk-u-teilweg">Stück entfernen</button>
+    </div>
+    ${rkUNav()}`);
+  rkUFit(L.latLngBounds(d));
+}
+function rkUTeil(s) {
+  const e = rkUAll().find((x) => x.id === rkU.cur);
+  if (!e) return;
+  const a = rkAend();
+  const now = new Date().toISOString();
+  if (s !== 'lassen') {
+    a.strassen = a.strassen.filter((x) => x.id !== e.lid);
+    a.strassen.push(s === 'ganz'
+      ? { id: e.lid, ...(e.b ? { b: e.b } : {}), ...(e.z?.length ? { z: [...e.z].sort() } : {}), ...(e.n ? { n: e.n } : {}), ...(e.name ? { name: e.name } : {}),
+        p: e.p, m: e.m, src: 'milon', updatedAt: now }
+      : { id: e.lid, deleted: true, p: e.p, m: e.m, src: 'milon', updatedAt: now });
+  }
+  rkUMark(a, e.id, s);
+  rkSaveAend(a);
+  rkDrawData();
+  rkUList(e.id);
 }
 function rkUDecide(s) {
   const a = rkAend();
@@ -1014,7 +1077,7 @@ function rkUDecide(s) {
   rkUList(rkU.cur);
 }
 function rkUAnders() {
-  const e = (rkData.unsicher?.items || []).find((x) => x.id === rkU.cur);
+  const e = rkUAll().find((x) => x.id === rkU.cur);
   if (!e) return;
   const isExtra = RK_EXTRA.includes(e.cat);
   rkU.pending = { id: e.id, b: isExtra ? null : e.cat, z: isExtra ? [e.cat] : [] };
