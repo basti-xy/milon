@@ -15,7 +15,7 @@ const RK_KEYS = {
   aend: 'milon.radkarte.aenderungen.v1', dirty: 'milon.radkarte.dirty.v1',
 };
 const RK_REFRESH_MS = 6 * 3600 * 1000;       // höchstens alle 6 h neu bei GitHub nachsehen
-const RK_V = 97;                             // für ?v= der Leaflet-Dateien
+const RK_V = 98;                             // für ?v= der Leaflet-Dateien
 
 // Farben aus der Zeichnung (Radkarte.pdf, Stiftfarben in GoodNotes); Heatmap Rad rot (v89, Wunsch des Nutzers: grau war nicht zu sehen)
 const RK_COL = {
@@ -295,6 +295,7 @@ function rkEffective() {
 
 /* ---------- Seite ---------- */
 function renderRadkarte() {
+  rkLocStop();
   if (rkMap) { rkMap.remove(); rkMap = null; }
   rkEdit = { mode: 'view', sel: [], pt: null, form: null };
   const bg = store.get(RK_KEYS.bg, 'karte');
@@ -392,6 +393,8 @@ function rkBuildMap() {
     if (rkEdit.mode !== 'view') rkShowNet();
   });
   rkMap.on('click', rkOnMapClick);
+  rkLocAddControl();
+  rkMap.on('dragstart', () => { if (rkLoc.follow) { rkLoc.follow = false; rkLocBtn(); } });
   rkMap.on('popupopen', () => { if (rkEdit.mode !== 'view') rkMap.closePopup(); });
 }
 /** Klick auf eine Linie: beim Ansehen das Info-Fenster, beim Bearbeiten wie ein Tipp auf die Karte.
@@ -529,6 +532,81 @@ function rkPopup(it) {
   if (it.u) parts.push(`<div class="rk-pop-s bad">Zuordnung unsicher: ${esc(it.u)}</div>`);
   return `<div class="rk-pop">${parts.join('')}</div>`;
 }
+
+/* ---------- Standort (v98, Wunsch des Nutzers 15.12.2026) ----------
+ * Blauer Punkt mit Genauigkeitskreis. Der Standort bleibt auf dem Gerät: nichts wird gespeichert oder gesendet.
+ * Knopf links unter dem Zoom: tippen = an und mitführen · Karte verschieben = Mitführen aus (Punkt bleibt) · erneut tippen = wieder
+ * mitführen · tippen beim Mitführen = aus. Beim Verlassen der Seite endet die Ortung. */
+let rkLoc = { watch: null, on: false, follow: false, pos: null, marker: null, circle: null, btn: null, warned: false };
+const RK_LOC_COL = '#0a84ff';
+function rkLocStop() {
+  if (rkLoc.watch != null && navigator.geolocation) navigator.geolocation.clearWatch(rkLoc.watch);
+  rkLoc.marker?.remove(); rkLoc.circle?.remove();
+  rkLoc = { watch: null, on: false, follow: false, pos: null, marker: null, circle: null, btn: rkLoc.btn, warned: false };
+  rkLocBtn();
+}
+function rkLocBtn() {
+  const b = rkLoc.btn;
+  if (!b || !b.isConnected) return;
+  b.classList.toggle('is-on', rkLoc.on);
+  b.classList.toggle('is-follow', rkLoc.on && rkLoc.follow);
+  b.setAttribute('aria-pressed', String(rkLoc.on));
+  b.title = !rkLoc.on ? 'Mein Standort' : rkLoc.follow ? 'Standort aus' : 'Karte wieder mitführen';
+}
+function rkLocAddControl() {
+  const Ctl = L.Control.extend({
+    options: { position: 'topleft' },
+    onAdd() {
+      const d = L.DomUtil.create('div', 'leaflet-bar rk-loc-ctl');
+      const b = L.DomUtil.create('button', 'rk-loc-btn', d);
+      b.type = 'button';
+      b.setAttribute('aria-label', 'Mein Standort');
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 4 4 11.2l7.1 1.7L12.8 20z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>';
+      L.DomEvent.disableClickPropagation(d);
+      L.DomEvent.on(b, 'click', (e) => { L.DomEvent.preventDefault(e); rkLocToggle(); });
+      rkLoc.btn = b;
+      return d;
+    },
+  });
+  new Ctl().addTo(rkMap);
+  rkLocBtn();
+}
+function rkLocToggle() {
+  if (!navigator.geolocation) { toast('Dieses Gerät gibt keinen Standort heraus.'); return; }
+  if (rkLoc.on && rkLoc.follow) { rkLocStop(); return; }
+  if (rkLoc.on) { rkLoc.follow = true; rkLocBtn(); if (rkLoc.pos) rkLocCenter(true); return; }
+  rkLoc.on = true; rkLoc.follow = true; rkLocBtn();
+  rkLoc.watch = navigator.geolocation.watchPosition(rkLocUpdate, rkLocError, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+function rkLocCenter(first) {
+  if (!rkMap || !rkLoc.pos) return;
+  if (first && rkMap.getZoom() < 15) rkMap.setView(rkLoc.pos, 15);
+  else rkMap.panTo(rkLoc.pos);
+}
+function rkLocUpdate(p) {
+  if (!rkMap || !rkMap.getContainer().isConnected) { rkLocStop(); return; }
+  const first = !rkLoc.pos;
+  const ll = [p.coords.latitude, p.coords.longitude];
+  const acc = Math.max(0, p.coords.accuracy || 0);
+  rkLoc.pos = ll;
+  if (!rkLoc.marker) {
+    rkLoc.circle = L.circle(ll, { radius: acc, color: RK_LOC_COL, weight: 1, opacity: 0.5, fillColor: RK_LOC_COL, fillOpacity: 0.12, interactive: false }).addTo(rkMap);
+    rkLoc.marker = L.marker(ll, { icon: L.divIcon({ className: 'rk-loc-dot', iconSize: [18, 18] }), interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(rkMap);
+  } else {
+    rkLoc.circle.setLatLng(ll).setRadius(acc);
+    rkLoc.marker.setLatLng(ll);
+  }
+  if (rkLoc.follow) rkLocCenter(first);
+}
+function rkLocError(e) {
+  if (e.code === 1) {
+    toast('Standort nicht erlaubt. Erlauben: iPhone-Einstellungen → Datenschutz & Sicherheit → Ortungsdienste → Safari-Websites → „Beim Verwenden der App“.');
+    rkLocStop();
+    return;
+  }
+  if (!rkLoc.pos && !rkLoc.warned) { rkLoc.warned = true; toast('Standort gerade nicht gefunden – Milon sucht weiter.'); }
+}
+window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/radkarte')) rkLocStop(); });
 
 /* ---------- Straßennetz (Kacheln) ---------- */
 const rkTileKey = (lat, lon) => `${Math.floor(lat * 10)}_${Math.floor(lon * 10)}`;
