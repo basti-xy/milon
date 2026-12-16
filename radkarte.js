@@ -15,13 +15,14 @@ const RK_KEYS = {
   aend: 'milon.radkarte.aenderungen.v1', dirty: 'milon.radkarte.dirty.v1',
 };
 const RK_REFRESH_MS = 6 * 3600 * 1000;       // höchstens alle 6 h neu bei GitHub nachsehen
-const RK_V = 98;                             // für ?v= der Leaflet-Dateien
+const RK_V = 99;                             // für ?v= der Leaflet-Dateien
 
 // Farben aus der Zeichnung (Radkarte.pdf, Stiftfarben in GoodNotes); Heatmap Rad rot (v89, Wunsch des Nutzers: grau war nicht zu sehen)
 const RK_COL = {
   sehr_gut: '#2eff00', gut: '#b0ff00', naja: '#00a300', viel_los: '#ffff26', unbekannt: '#249cff',
   tt: '#ff59c4', pflaster: '#a33d00', radweg: '#03458f', x: '#ff2921', bergauf: '#ffa612', notiz: '#17d9ff',
   laufen: '#7a00d0', heat_rad: '#d1002f',
+  heat_lauf: '#ff1fa6',   // v99 (Wunsch des Nutzers 16.12.2026): pink – vorher fehlte die Farbe, die Linien waren schwarz
   gravel: '#c8a165', verkehr: '#ffff26',   // v92 (Wunsch des Nutzers 15.12.2026): Gravel sandfarben (eigene Wahl Claude), mehr Verkehr = gelb wie in der Zeichnung
 };
 const RK_NAME = {
@@ -51,10 +52,10 @@ const RK_LAYERS = [
   ['unsicher', 'Unsicher zugeordnet', '#888888', 'dash', false],
   ['laufen', 'Laufstrecken', RK_COL.laufen, 'dot', false],
   ['heat_rad', 'Heatmap Rad', RK_COL.heat_rad, 'heat', false],
-  ['heat_lauf', 'Heatmap Laufen', RK_COL.laufen, 'heat', false],
+  ['heat_lauf', 'Heatmap Laufen', RK_COL.heat_lauf, 'heat', false],
   ['orte', 'Ortsnamen', '#1e1c19', 'text', true],   // v96 (Wunsch des Nutzers 15.12.2026): Beschriftung über dem Satellitenbild
 ];
-const RK_LABEL_ZOOM = 15;   // v96 (Wunsch des Nutzers 15.12.2026): ab diesem Zoom steht der Text der Notizen dauerhaft neben dem i-Punkt
+const RK_LABEL_ZOOM = 14;   // v96 (Wunsch des Nutzers 15.12.2026): ab diesem Zoom steht der Text der Notizen dauerhaft neben dem i-Punkt; v99: 14 statt 15 (Wunsch 16.12.2026)
 const RK_QUAL = ['unbekannt', 'viel_los', 'naja', 'gut', 'sehr_gut'];   // Zeichenreihenfolge: gute Straßen oben
 const RK_RATE = ['sehr_gut', 'gut', 'naja', 'viel_los', 'unbekannt'];   // Reihenfolge im Bearbeiten-Feld
 const RK_EXTRA = ['tt', 'pflaster', 'radweg', 'gravel', 'verkehr'];
@@ -280,7 +281,7 @@ function rkEffective() {
   }
   const base = (rkData.strassen?.items || []).filter((it) => !changedLinks.has(it.l || it.id) && !(it.u && uHide.has(it.id)))
     .map((it) => (it.u && uOk.has(it.id) ? { ...it, u: undefined } : it));
-  const own = a.strassen.filter((x) => !x.deleted && (x.b || (x.z || []).length || x.n));
+  const own = a.strassen.filter((x) => !x.deleted && x.k !== 'lauf' && (x.b || (x.z || []).length || x.n));
   const ptChanged = new Map(a.punkte.map((x) => [x.id, x]));
   const p = rkData.punkte || {};
   const pts = [
@@ -290,7 +291,20 @@ function rkEffective() {
     ...a.punkte.filter((x) => !x.deleted && x.k !== 'zeichen'),
   ];
   const zeichen = (p.zeichen || []).filter((z) => !z.id || !ptChanged.has(z.id));
-  return { items: [...base, ...own], pts, zeichen };
+  // Laufstrecken (v99): Änderungen aus Milon stehen ebenfalls in strassen[], id „lauf:<Netz-Abschnitt>“, k 'lauf' (deleted = keine Laufstrecke).
+  // Eigene ids statt eigener Liste, damit ältere Milon-Versionen sie beim Abgleich nicht verlieren (sie mischen strassen[] je id).
+  const laufCh = new Map(a.strassen.filter((x) => x.k === 'lauf').map((x) => [x.l, x]));
+  const laufen = [
+    ...(rkData.strassen?.laufen || []).filter((l) => !laufCh.has(l.l || l.id)),
+    ...[...laufCh.values()].filter((x) => !x.deleted).map((x) => ({ ...x, id: x.l })),
+  ];
+  return { items: [...base, ...own], pts, zeichen, laufen };
+}
+/** Ist der Netz-Abschnitt (ganz oder teilweise) Laufstrecke? */
+function rkLinkLauf(lid) {
+  const own = rkAend().strassen.find((x) => x.id === 'lauf:' + lid);
+  if (own) return !own.deleted;
+  return (rkData.strassen?.laufen || []).some((l) => (l.l || l.id) === lid);
 }
 
 /* ---------- Seite ---------- */
@@ -337,7 +351,7 @@ function rkInfoHtml() {
     for (const z of it.z || []) km[z] = (km[z] || 0) + it.m;
     if (it.u) km.unsicher = (km.unsicher || 0) + it.m;
   }
-  const lauf = (rkData.strassen?.laufen || []).reduce((a, x) => a + x.m, 0);
+  const lauf = eff.laufen.reduce((a, x) => a + x.m, 0);
   if (lauf) km.laufen = lauf;
   const hm = rkData.heatmap?.items || [];
   const cnt = { heat_rad: hm.filter((x) => x.s === 'rad').length, heat_lauf: hm.filter((x) => x.s === 'lauf').length, x: eff.pts.filter((x) => x.k === 'x').length };
@@ -375,9 +389,6 @@ function rkBuildMap() {
     const id = h.s === 'lauf' ? 'heat_lauf' : 'heat_rad';
     rkLine(rkDecode(h.p), { color: RK_COL[id], weight: 3, opacity: 0.25, interactive: false }).addTo(rkG(id));
   }
-  for (const l of rkData.strassen.laufen || []) {
-    rkLine(rkDecode(l.p), { color: RK_COL.laufen, weight: 3, dashArray: '2 5', opacity: 0.9 }).on('click', rkLayerClick(rkPopup({ lauf: true, m: l.m }))).addTo(rkG('laufen'));
-  }
   rkDrawData();
   if (view?.c) rkMap.setView(view.c, view.z);
   else {
@@ -413,7 +424,7 @@ function rkLine(pts, opt) { return L.polyline(pts, { renderer: rkMap.rkRenderer,
 /** Bewertungen und Punkte (veränderlich) neu zeichnen. */
 function rkDrawData() {
   if (!rkMap) return;
-  const DYN = [...RK_QUAL, ...RK_EXTRA, 'unsicher', 'x', 'pts_notiz', 'pts_bergauf', 'bergauf', 'notizen'];
+  const DYN = [...RK_QUAL, ...RK_EXTRA, 'unsicher', 'x', 'pts_notiz', 'pts_bergauf', 'bergauf', 'notizen', 'laufen'];
   for (const id of Object.keys(rkGroups)) {
     if (DYN.includes(id) || id.startsWith('unsicher_')) { rkGroups[id].clearLayers(); }
   }
@@ -437,6 +448,9 @@ function rkDrawData() {
   for (const it of eff.items) {
     if (!it.u) continue;
     rkLine(rkDecode(it.p), { color: '#444', weight: 2, dashArray: '4 6', opacity: 0.9 }).on('click', rkLayerClick(rkPopup(it))).addTo(rkG('unsicher'));
+  }
+  for (const l of eff.laufen) {
+    rkLine(rkDecode(l.p), { color: RK_COL.laufen, weight: 3, dashArray: '2 5', opacity: 0.9 }).on('click', rkLayerClick(rkPopup({ lauf: true, m: l.m, src: l.src }))).addTo(rkG('laufen'));
   }
   for (const p of eff.pts) {
     const grp = p.k === 'x' ? 'x' : p.k === 'bergauf' ? 'pts_bergauf' : 'pts_notiz';
@@ -521,7 +535,7 @@ function rkSetBase(bg) {
 }
 
 function rkPopup(it) {
-  if (it.lauf) return `<div class="rk-pop"><b>Laufstrecke</b><div class="rk-pop-s">aus der Zeichnung · ${rkKm(it.m)} km · ohne Bewertung</div></div>`;
+  if (it.lauf) return `<div class="rk-pop"><b>Laufstrecke</b><div class="rk-pop-s">${it.src === 'milon' ? 'aus Milon' : 'aus der Zeichnung'} · ${rkKm(it.m)} km · ohne Bewertung</div></div>`;
   const parts = [];
   if (it.b) parts.push(`<b style="--c:${RK_COL[it.b]}" class="rk-pop-b">${esc(RK_NAME[it.b])}</b>${RK_HINT[it.b] ? `<div class="rk-pop-s">${esc(RK_HINT[it.b])}</div>` : ''}`);
   const z = (it.z || []).map((x) => RK_NAME[x]).filter(Boolean);
@@ -824,6 +838,10 @@ function rkStreckePanel() {
       n: same((r) => r.n) ? rs[0].n : '',
     };
   }
+  if (!('lauf' in rkEdit.form)) {   // v99: Laufstrecke unabhängig von der Bewertung; null = nicht angetippt
+    const ls = rkEdit.sel.map(rkLinkLauf);
+    Object.assign(rkEdit.form, { lauf: null, lauf0: ls.every(Boolean) ? 'ja' : ls.some(Boolean) ? 'teils' : 'nein', n0: rkEdit.form.n, rt: false });
+  }
   const f = rkEdit.form;
   const m = rkEdit.sel.reduce((a, id) => a + (rkNet.links.get(id)?.m || 0), 0);
   const names = [...new Set(rkEdit.sel.map((id) => rkNet.links.get(id)?.n).filter(Boolean))];
@@ -832,7 +850,7 @@ function rkStreckePanel() {
       ${names.length ? `<div class="small muted">${esc(names.slice(0, 3).join(', '))}${names.length > 3 ? ' …' : ''}</div>` : ''}
       <div class="small muted">Weitere Straße antippen = Weg dorthin dazu · Markierte antippen = abwählen</div></div>
     <div class="rk-chips" role="group" aria-label="Bewertung">${RK_RATE.map((k) => `<button class="rk-chip ${f.b === k ? 'is-on' : ''}" data-act="rk-f-b" data-k="${k}"><i style="--c:${RK_COL[k]}"></i>${esc(RK_NAME[k])}</button>`).join('')}</div>
-    <div class="rk-chips" role="group" aria-label="Zusätze">${RK_EXTRA.map((k) => `<button class="rk-chip ${f.z.includes(k) ? 'is-on' : ''}" data-act="rk-f-z" data-k="${k}"><i style="--c:${RK_COL[k]}"></i>${esc(RK_NAME[k])}</button>`).join('')}</div>
+    <div class="rk-chips" role="group" aria-label="Zusätze und Laufstrecke">${RK_EXTRA.map((k) => `<button class="rk-chip ${f.z.includes(k) ? 'is-on' : ''}" data-act="rk-f-z" data-k="${k}"><i style="--c:${RK_COL[k]}"></i>${esc(RK_NAME[k])}</button>`).join('')}<button class="rk-chip ${(f.lauf ?? f.lauf0 === 'ja') ? 'is-on' : ''} ${f.lauf === null && f.lauf0 === 'teils' ? 'is-part' : ''}" data-act="rk-f-lauf" aria-pressed="${!!(f.lauf ?? f.lauf0 === 'ja')}"><i class="rk-dot-lauf" style="--c:${RK_COL.laufen}"></i>Laufstrecke${f.lauf === null && f.lauf0 === 'teils' ? ' (teilweise)' : ''}</button></div>
     <input class="rk-in" id="rk-f-n" type="text" placeholder="Notiz (optional), z. B. Schlaglöcher" value="${esc(f.n)}">
     <div class="btn-row">
       <button class="btn btn-sm" data-act="rk-save-strecke">Speichern</button>
@@ -843,10 +861,23 @@ function rkStreckePanel() {
 function rkSaveStrecke(remove = false) {
   const f = rkEdit.form;
   const n = (document.getElementById('rk-f-n')?.value || '').trim();
+  // v99: Nur „Laufstrecke“ angetippt → Bewertungen bleiben unangetastet (sonst würde eine gemischte Auswahl ohne Farbe die Bewertungen löschen)
+  const laufTouched = !remove && f.lauf !== null && f.lauf !== undefined;
+  const ratingTouched = f.rt || n !== (f.n0 || '').trim();
+  const writeRating = remove || ratingTouched || !laufTouched;
   if (!remove && !f.b && !f.z.length && !n) { remove = true; }
   const now = new Date().toISOString();
   const a = rkAend();
-  for (const id of rkEdit.sel) {
+  if (laufTouched) {
+    for (const id of rkEdit.sel) {
+      const l = rkNet.links.get(id);
+      if (!l || rkLinkLauf(id) === f.lauf && !(rkData.strassen?.laufen || []).some((x) => (x.l || x.id) === id && x.id.includes('#'))) continue;
+      a.strassen = a.strassen.filter((x) => x.id !== 'lauf:' + id);
+      a.strassen.push({ id: 'lauf:' + id, k: 'lauf', l: id, ...(f.lauf ? {} : { deleted: true }), ...(l.n ? { name: l.n } : {}), p: rkEncode(l.pts), m: l.m, src: 'milon', updatedAt: now });
+    }
+    if (f.lauf && !rkOn().laufen) store.set(RK_KEYS.ebenen, { ...rkOn(), laufen: true });   // sonst sieht man die neue Laufstrecke nicht
+  }
+  for (const id of writeRating ? rkEdit.sel : []) {
     const l = rkNet.links.get(id);
     if (!l) continue;
     const rec = remove
@@ -1001,11 +1032,18 @@ function handleRkAction(act, el) {
     rkSetBase(el.dataset.bg);
   } else if (act === 'rk-mode') {
     if (rkMap) { rkU.pending = null; rkSetMode(el.dataset.mode); }
+  } else if (act === 'rk-f-lauf') {
+    rkEdit.form.n = document.getElementById('rk-f-n')?.value || '';
+    const cur = rkEdit.form.lauf ?? rkEdit.form.lauf0 === 'ja';
+    rkEdit.form.lauf = !cur;
+    rkStreckePanel();
   } else if (act === 'rk-f-b') {
+    rkEdit.form.rt = true;
     rkEdit.form.n = document.getElementById('rk-f-n')?.value || '';
     rkEdit.form.b = rkEdit.form.b === el.dataset.k ? null : el.dataset.k;
     rkStreckePanel();
   } else if (act === 'rk-f-z') {
+    rkEdit.form.rt = true;
     rkEdit.form.n = document.getElementById('rk-f-n')?.value || '';
     const z = new Set(rkEdit.form.z);
     if (z.has(el.dataset.k)) z.delete(el.dataset.k); else z.add(el.dataset.k);
