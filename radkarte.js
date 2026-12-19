@@ -17,7 +17,7 @@ const RK_KEYS = {
   aend: 'milon.radkarte.aenderungen.v1', dirty: 'milon.radkarte.dirty.v1',
 };
 const RK_REFRESH_MS = 6 * 3600 * 1000;       // höchstens alle 6 h neu bei GitHub nachsehen
-const RK_V = 100;                            // für ?v= der Leaflet-Dateien
+const RK_V = 101;                            // für ?v= der Leaflet-Dateien
 
 // Farben aus der Zeichnung (Radkarte.pdf, Stiftfarben in GoodNotes); Heatmap Rad rot (v89, Wunsch des Nutzers: grau war nicht zu sehen)
 const RK_COL = {
@@ -71,13 +71,17 @@ const RK_EXTRA_STYLE = {
   tt: { color: RK_COL.tt, weight: 3, dashArray: '9 6' },
 };
 // Untergrund (v100, Wunsch des Nutzers 19.12.2026): eine Stufe je Abschnitt, unabhängig von Bewertung und Zusätzen; Feld `ug` in aenderungen.json.
-// Stufen und Farben: eigene Wahl Claude (gut zu unterscheiden, sand → orange → braun = fester → loser → weicher).
-const RK_UG = ['asphalt', 'fest', 'lose', 'erde'];
-const RK_UG_NAME = { asphalt: 'Asphalt', fest: 'Fester Schotter', lose: 'Loser Schotter', erde: 'Erde / Waldboden' };
-const RK_UG_COL = { asphalt: '#4a4a4a', fest: '#d9b26f', lose: '#e07b00', erde: '#7b4a26' };
+// v101 (Wunsch des Nutzers 19.12.2026): Auswahl beim Graveln = Fester Schotter, Feldweg, Betonplatten, Trail/Cross/MTB (dazu Asphalt).
+// lose/erde aus v100 werden nur noch angezeigt, nicht mehr angeboten. Farben: eigene Wahl Claude (gut unterscheidbar, nicht wie die Bewertungen).
+const RK_UG = ['asphalt', 'fest', 'feldweg', 'beton', 'trail'];
+const RK_UG_NAME = { asphalt: 'Asphalt', fest: 'Fester Schotter', feldweg: 'Feldweg', beton: 'Betonplatten', trail: 'Trail / Cross / MTB', lose: 'Loser Schotter', erde: 'Erde / Waldboden' };
+const RK_UG_COL = { asphalt: '#4a4a4a', fest: '#d9b26f', feldweg: '#8a5a2b', beton: '#7f8c99', trail: '#e07b00', lose: '#e07b00', erde: '#7b4a26' };
 const RK_UG_STYLE = {
   asphalt: { color: RK_UG_COL.asphalt, weight: 3, opacity: 0.85 },
   fest: { color: RK_UG_COL.fest, weight: 7, dashArray: '2 10', opacity: 0.95 },
+  feldweg: { color: RK_UG_COL.feldweg, weight: 7, dashArray: '2 10', opacity: 0.95 },
+  beton: { color: RK_UG_COL.beton, weight: 6, dashArray: '8 8', opacity: 0.95 },
+  trail: { color: RK_UG_COL.trail, weight: 7, dashArray: '1 7', opacity: 0.95 },
   lose: { color: RK_UG_COL.lose, weight: 7, dashArray: '2 10', opacity: 0.95 },
   erde: { color: RK_UG_COL.erde, weight: 7, dashArray: '1 9', opacity: 0.95 },
 };
