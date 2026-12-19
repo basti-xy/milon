@@ -1323,3 +1323,6 @@ button.ar-old-row { width: 100%; background: transparent; border-left: 0; border
 }
 .rk-panel > .btn-row:last-child { position: sticky; bottom: -12px; margin: 0 -14px -12px; padding: 8px 14px 12px; background: var(--tile); border-top: 1px solid var(--hair); }
 .rk-panel .btn-row .btn { flex: 1 1 90px; }
+/* v100: Untergrund im Strecke-Feld der Radkarte */
+.rk-ug { margin: 0 0 4px; }
+.rk-ug > .small { display: block; margin: 0 0 4px; }
