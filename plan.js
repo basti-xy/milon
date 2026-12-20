@@ -277,6 +277,9 @@ function handlePlanAction(act, el) {
     renderPlan();
     return true;
   }
+  if (act === 'h-pl-goto') {   // von Heute (Als Nächstes, Letzte Woche): Woche im Plan öffnen (v106)
+    hUnitsWeek = Math.max(-1, Number(el.dataset.off) || 0); plView = 'woche'; location.hash = '#/plan'; return true;
+  }
   if (act === 'h-pl-day') { hUnitsWeek = Number(el.dataset.off) || 0; plView = 'woche'; renderPlan(); window.scrollTo(0, 0); return true; }
   if (act === 'h-pl-ausw') { trainingIdx = Number(el.dataset.i) || 0; location.hash = '#/auswertung'; return true; }
   return false;

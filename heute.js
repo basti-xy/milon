@@ -296,16 +296,17 @@ function renderHeute() {
     <div class="h-grid">
       ${warns.length ? `<div class="h-warns" style="display:grid;gap:8px">${warns.map((w) => `<div class="h-warn lv-${esc(w.level)}">${esc(w.text)}</div>`).join('')}</div>` : ''}
       <div class="h-col h-col-a">
-        ${assessHtml(d)}
         ${todoHtml(d, s, a, now)}
-        ${typeof abendCardHtml === 'function' ? abendCardHtml(now) : ''}
-        ${loadTileHtml()}
+        ${openHtml(d, now)}
+        ${assessHtml(d)}
+        ${nextHtml(now)}
         ${racesHtml(d, now)}
       </div>
       <div class="h-col h-col-b">
         ${weekCardHtml(d, wk, s, now)}
         ${metricsHtml(d)}
-        <section class="tile gcal-card" id="h-cal">${gcalHtml(now, 0, { compact: true })}</section>
+        ${loadTileHtml()}
+        ${lastWeekHtml()}
       </div>
     </div>
     ${backupReminderHtml(hist, now)}
@@ -316,22 +317,94 @@ function renderHeute() {
 /* ---------- Einschätzung + letzte Woche ---------- */
 const AMP_LABEL = { green: 'Grünes Licht', yellow: 'Vorsicht', red: 'Rot – zurücknehmen', none: 'Keine Messwerte' };
 function assessHtml(d) {
-  const t = trainingData();
-  const w = t?.weeks?.[0];
-  const pick = (type) => (w?.insights || []).find((i) => i.type === type);
-  const ins = ['good', 'bad', 'next'].map(pick).filter(Boolean);
-  const kw = w ? Number(w.week.split('-W')[1]) : null;
-  const delta = w?.hours_prev4 ? Math.round((w.hours / w.hours_prev4 - 1) * 100) : null;
   const a = d?.assessment;
   return `<section class="tile h-assess span-2">
     <div class="sec-head"><span class="k">Einschätzung heute</span>${a ? `<span class="amp lv-${esc(a.level)}"><i></i>${esc(AMP_LABEL[a.level] || '')}</span>` : ''}</div>
     ${a ? `<p class="h-assess-text">${esc(a.text)}</p>${a.garmin_note ? `<p class="h-gnote">${gBadge()} ${esc(a.garmin_note)}</p>` : ''}`
       : `<p class="h-assess-text">Noch keine Tagesdaten.</p><p class="small muted">${GHSync.getConfig() ? 'Die Datei <code>health/daily.json</code> fehlt im Daten-Repository oder wurde noch nicht geladen.' : 'Verbinde zuerst die Synchronisierung in den Einstellungen.'}</p>`}
-    ${w ? `<hr class="rule">
-      <div class="sec-head"><span class="k">Letzte Woche · KW ${kw}</span><span class="m small muted">${fmtHM(w.hours)} h${delta ? ` · ${delta > 0 ? '+' : '−'}${Math.abs(delta)} %` : ''}</span></div>
-      ${w.headline ? `<p class="h-headline">${esc(w.headline)}</p>` : ''}
-      ${ins.length ? `<ul class="h-ins cols">${ins.map((i) => `<li class="t-${esc(i.type)}"><span class="mk">${INSIGHT_MARK[i.type]}</span><span>${esc(firstSentence(i.text))}</span></li>`).join('')}</ul>` : ''}
-      <a class="link" href="#/auswertung">Ganze Auswertung</a>` : ''}
+  </section>`;
+}
+
+/* ---------- v106 (Schritt 3, Entscheidungen des Nutzers 20.12.2026) ---------- */
+/** Fazit der letzten Woche – bis v105 unten in der Einschätzung, jetzt eigene Karte; führt zur letzten Woche im Plan. */
+function lastWeekHtml() {
+  const w = trainingData()?.weeks?.[0];
+  if (!w) return '';
+  const pick = (type) => (w.insights || []).find((i) => i.type === type);
+  const ins = ['good', 'bad', 'next'].map(pick).filter(Boolean);
+  const kw = Number(w.week.split('-W')[1]);
+  const delta = w.hours_prev4 ? Math.round((w.hours / w.hours_prev4 - 1) * 100) : null;
+  const off = Math.round((weekStart(new Date()) - parseDay(w.from)) / (7 * DAY_MS));
+  return `<section class="tile h-last">
+    <div class="sec-head"><span class="k">Letzte Woche · KW ${kw}</span><span class="m small muted">${fmtHM(w.hours)} h${delta ? ` · ${delta > 0 ? '+' : '−'}${Math.abs(delta)} %` : ''}</span></div>
+    ${w.headline ? `<p class="h-headline">${esc(w.headline)}</p>` : ''}
+    ${ins.length ? `<ul class="h-ins">${ins.map((i) => `<li class="t-${esc(i.type)}"><span class="mk">${INSIGHT_MARK[i.type]}</span><span>${esc(firstSentence(i.text))}</span></li>`).join('')}</ul>` : ''}
+    <button class="link h-last-link" data-act="h-pl-goto" data-off="${off}">Woche im Plan ansehen</button>
+  </section>`;
+}
+
+/** „Zu erledigen“: offene Abende (gestern, ab 18 Uhr auch heute) und Schwimm-/Rad-/Laufeinheiten der letzten 7 Tage ohne Eintrag
+ *  im Fenster „Einheit erfassen“. Ohne Offenes keine Karte. Ausrüstung bewusst nicht (Wechselgrenze nur in Ausrüstung und Erfassen). */
+function openHtml(d, now) {
+  const rows = [];
+  if (typeof abendDays === 'function') {
+    for (const k of abendDays(now).filter((x) => !abendEntry(x))) {
+      rows.push(`<div class="h-row"><span class="sdot s-weekly o h-open-ab" aria-hidden="true"></span>
+        <div class="h-row-main"><div class="h-row-title">${esc(abendDayName(k, now))}</div><div class="h-row-sub">Bildschirm, Süßes, Besonderes</div></div>
+        <button class="btn btn-sm" data-act="ab-open" data-date="${esc(k)}">Eintragen</button></div>`);
+    }
+  }
+  const units = typeof unitBtnHtml === 'function' ? openUnits(d, now) : [];
+  const shown = units.slice(0, 4), more = units.slice(4);
+  const unitRow = (it) => `<div class="h-row"><span class="sdot s-${esc(it.sport)}" aria-hidden="true"></span>
+      <div class="h-row-main"><div class="h-row-title">${esc(`${SPORT_NAME[it.sport] || 'Einheit'} · ${unitName(it)}`)}</div>
+      <div class="h-row-sub">${esc([dateShort(it.date), it.min ? `${fmtHM(it.min / 60)} h` : ''].filter(Boolean).join(' · '))}</div></div>
+      ${unitBtnHtml(it)}</div>`;
+  rows.push(...shown.map(unitRow));
+  if (more.length) rows.push(`<details class="h-open-more"><summary class="small">${more.length} weitere</summary>${more.map(unitRow).join('')}</details>`);
+  if (!rows.length) return '';
+  const n = rows.length - (more.length ? 1 : 0) + more.length;
+  return `<section class="tile h-todo h-open">
+    <div class="h-todo-head"><span class="k">Zu erledigen</span><span class="m small muted">${n}</span></div>
+    ${rows.join('')}
+  </section>`;
+}
+/** Aufzeichnungen (Schwimmen/Rad/Laufen) der letzten 7 Tage ohne Eintrag, neueste zuerst: laufende Woche aus daily.json, davor weekly.json. */
+function openUnits(d, now) {
+  const tKey = dayKey(now), fromKey = dayKey(addDays(now, -6));
+  const seen = new Set(), out = [];
+  const take = (it) => {
+    if (!it.activityId || seen.has(String(it.activityId)) || it.date < fromKey || it.date > tKey || !['swim', 'bike', 'run'].includes(it.sport)) return;
+    seen.add(String(it.activityId));
+    if (!unitHasData(unitEntryFor(it))) out.push(it);
+  };
+  for (const day of d?.week?.days || []) {
+    for (const x of day.done || []) take({ date: day.date, sport: x.sport, title: x.title, activityId: x.id, planUid: x.plan_uid || null, start: x.start || null, min: x.min || null, art: x.art || null, ist: x.ist || null });
+  }
+  for (const w of trainingData()?.weeks || []) {
+    for (const u of w.units || []) take({ date: u.date, sport: u.sport, title: u.title, activityId: u.id, planUid: u.plan_uid || null, min: u.min || null, art: u.art || null, ist: u.ist || null });
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date) || String(b.start || '').localeCompare(String(a.start || '')));
+}
+
+/** „Als Nächstes“: die nächsten 3 geplanten Einheiten ab morgen (heute steht in „Steht heute an“), aus dem Tab Plan. */
+function nextHtml(now) {
+  if (typeof plWeek !== 'function') return '';
+  const tKey = dayKey(now);
+  const list = [[0, plWeek(now, 0)], [-1, plWeek(now, -1)]]
+    .flatMap(([off, wk]) => wk.items.filter((x) => x.status === 'planned' && x.date > tKey).map((x) => ({ ...x, off })))
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.time || '99:99').localeCompare(b.time || '99:99'))
+    .slice(0, 3);
+  if (!list.length) return '';
+  return `<section class="tile h-todo h-next">
+    <div class="h-todo-head"><span class="k">Als Nächstes</span><a class="small" href="#/plan">Im Plan</a></div>
+    ${list.map((x) => {
+      const sport = x.sport === 'gym' ? 'strength' : x.sport;
+      const title = /^(Gym|Dehnen) · /.test(x.title) ? x.title : `${SPORT_NAME[sport] || 'Einheit'} · ${x.title}`;
+      return `<button type="button" class="h-row h-next-row" data-act="h-pl-goto" data-off="${x.off}"><span class="sdot s-${esc(sport)} o" aria-hidden="true"></span>
+        <div class="h-row-main"><div class="h-row-title">${esc(title)}</div>
+        <div class="h-row-sub">${esc([dateShort(x.date), x.time || '', x.min ? `${fmtHM(x.min / 60)} h` : ''].filter(Boolean).join(' · '))}</div></div>${ICONS.chevron}</button>`;
+    }).join('')}
   </section>`;
 }
 

@@ -1052,8 +1052,9 @@ a.h-week:active { background: var(--fill); }
 .h-body { display: flex; flex-direction: column; gap: 10px; }
 @media (max-width: 767px) {
   .h-col { display: contents; }
-  .h-col-a > .h-assess { order: 1; } .h-col-a > .h-todo, .h-col-a > .h-abend { order: 2; } .h-col-b > .h-week { order: 3; } .h-col-b > .h-body { order: 4; }
-  .h-col-a > .ld-tile { order: 5; } .h-col-a > .h-races { order: 6; } .h-col-b > #h-cal { order: 7; }
+  /* v106: Steht heute an → Zu erledigen → Einschätzung → Diese Woche → Körper → Als Nächstes → Belastung → Wettkämpfe → Letzte Woche */
+  .h-col-a > .h-todo { order: 1; } .h-col-a > .h-open { order: 2; } .h-col-a > .h-assess { order: 3; } .h-col-b > .h-week { order: 4; }
+  .h-col-b > .h-body { order: 5; } .h-col-a > .h-next { order: 6; } .h-col-b > .ld-tile { order: 7; } .h-col-a > .h-races { order: 8; } .h-col-b > .h-last { order: 9; }
 }
 /* kompakte Zeilen in der Liste (eine Zeile je Einheit, kleinere Knöpfe) */
 .h-uw .h-row { padding: 6px 0; gap: 8px; min-height: 44px; border-top: 0; }
@@ -1439,3 +1440,12 @@ button.ar-old-row { width: 100%; background: transparent; border-left: 0; border
   .pl-u-t { font-size: 12.5px; }
   .pl-u-m { font-size: 11px; }
 }
+
+/* ---------- v106: Startseite – Zu erledigen, Als Nächstes, Letzte Woche ---------- */
+.h-last { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.h-last .h-headline { margin: 0; }
+.h-last-link { align-self: flex-start; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
+.h-open-ab::before { display: none; }
+.h-open-more summary { padding: 10px 14px; border-top: 1px solid var(--hair); cursor: pointer; color: var(--text-2); }
+.h-next-row { width: 100%; text-align: left; font: inherit; color: inherit; background: transparent; border: 0; border-top: 1px solid var(--hair); cursor: pointer; }
+.h-next-row svg { flex: none; width: 16px; height: 16px; color: var(--text-2); }
