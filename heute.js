@@ -448,10 +448,11 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
   const sun = addDays(mon, 6);
   const from = dayKey(mon), to = dayKey(sun);
   const days = new Map();
-  const add = (date, html) => { if (!days.has(date)) days.set(date, []); days.get(date).push(html); };
+  const items = [];   // v105: Kurzdaten je Zeile für die Karten im Tab Plan (plan.js), html = ganze Zeile fürs Fenster
+  const add = (date, html, m = {}) => { if (!days.has(date)) days.set(date, []); days.get(date).push(html); items.push({ date, html, status: 'done', ...m }); };
   const upcoming = new Map();   // Datum → Zeilen (noch geplant)
   // t = Uhrzeit „HH:MM“ (v81: innerhalb eines Tages nach Uhrzeit sortiert, ohne Uhrzeit ans Ende)
-  const addUp = (date, html, t = '') => { if (!upcoming.has(date)) upcoming.set(date, []); upcoming.get(date).push({ html, t: t || '99:99' }); };
+  const addUp = (date, html, t = '', m = {}) => { if (!upcoming.has(date)) upcoming.set(date, []); upcoming.get(date).push({ html, t: t || '99:99' }); items.push({ date, html, status: 'planned', time: t || '', ...m }); };
   const row = (sport, title, sub, btn, cls = '', ist = '', more = '') => {
     const head = `<div class="h-row-title">${esc(title)}</div>${sub ? `<div class="h-row-sub">${esc(sub)}</div>` : ''}`;
     return `<div class="h-row ${cls}"><span class="sdot s-${esc(sport)}${cls === 'is-planned' ? ' o' : ''}" aria-hidden="true"></span>
@@ -460,30 +461,34 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
   // erledigte Einheit: Name (eigener aus Milon zuerst), darunter klein „Was passiert ist“ (enthält Dauer und Strecke) – sonst Dauer · km
   const doneRow = (u, km) => row(u.sport, `${SPORT_NAME[u.sport] || 'Einheit'} · ${typeof unitName === 'function' ? unitName(u) : u.title}`,
     u.ist ? '' : meta(u.min, km), unitBtnHtml(u), '', u.ist);
+  const addDone = (u, km) => add(u.date, doneRow(u, km), { sport: u.sport, title: typeof unitName === 'function' ? unitName(u) : u.title, time: u.start || '', min: u.min, km, art: u.art || null });
   const meta = (min, km) => [min ? `${fmtHM(min / 60)} h` : '', km ? `${fmtNum(km)} km` : ''].filter(Boolean).join(' · ');
   let src = '';
   if (offset === 0 && d?.week?.from === from) {
     src = 'daily';
     for (const day of d.week.days || []) {
       for (const x of (day.done || []).filter((z) => day.date <= tKey && z.id && ['swim', 'bike', 'run'].includes(z.sport))) {
-        add(day.date, doneRow({ date: day.date, sport: x.sport, title: x.title, activityId: x.id, planUid: x.plan_uid || null, start: x.start || null,
-          min: x.min || null, art: x.art || null, ist: x.ist || null }, x.km));
+        addDone({ date: day.date, sport: x.sport, title: x.title, activityId: x.id, planUid: x.plan_uid || null, start: x.start || null,
+          min: x.min || null, art: x.art || null, ist: x.ist || null }, x.km);
       }
       for (const p of (day.skipped || [])) {   // im Kalender gelöscht = gestrichen (v67)
         const own = typeof pzOwn === 'function' ? pzOwn(p.uid, p.plc_date) : null;
         const back = !!own && !own.skip;   // schon zurückgeholt, Abgleich steht aus
         addUp(day.date, row(p.sport, `${SPORT_NAME[p.sport] || 'Einheit'} · ${p.title}`, back ? 'wird zurückgeholt …' : 'im Kalender gestrichen',
-          back ? '' : `<div class="h-row-btns"><button class="btn btn-ghost btn-sm" data-act="h-unskip" data-uid="${esc(p.uid)}" data-plc="${esc(p.plc_date)}">Zurückholen</button></div>`, 'is-missed'), p.time);
+          back ? '' : `<div class="h-row-btns"><button class="btn btn-ghost btn-sm" data-act="h-unskip" data-uid="${esc(p.uid)}" data-plc="${esc(p.plc_date)}">Zurückholen</button></div>`, 'is-missed'), p.time,
+          { sport: p.sport, title: p.title, status: 'skipped', min: p.min });
       }
       for (const p of (day.planned || []).filter((z) => !z.done && ['swim', 'bike', 'run'].includes(z.sport))) {
-        if (day.date < tKey) add(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, `${p.swim_set ? 'dein Set' : 'aus dem Plan'} · nicht gemacht`, typeof planTimeBtnHtml === 'function' && p.uid ? `<div class="h-row-btns">${planTimeBtnHtml(p, day.date)}</div>` : '', 'is-missed', '', swimSetHtml(p.swim_set)));   // verpasst: auf einen anderen Tag schieben (v66)
+        if (day.date < tKey) add(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, `${p.swim_set ? 'dein Set' : 'aus dem Plan'} · nicht gemacht`, typeof planTimeBtnHtml === 'function' && p.uid ? `<div class="h-row-btns">${planTimeBtnHtml(p, day.date)}</div>` : '', 'is-missed', '', swimSetHtml(p.swim_set)),
+          { sport: p.sport, title: p.title, status: 'missed', time: p.time || '', min: p.min });   // verpasst: auf einen anderen Tag schieben (v66)
         else {
           const time = typeof planTimeOf === 'function' ? planTimeOf(p.uid, day.date, p.time, p.plc_date) : p.time;
           const btns = [typeof planTimeBtnHtml === 'function' ? planTimeBtnHtml(p, day.date) : '',
             typeof klPlanLinkHtml === 'function' ? klPlanLinkHtml({ ...p, date: day.date }) : '',
             day.date === tKey && p.uid ? unitBtnHtml({ date: day.date, sport: p.sport, title: p.title, planUid: p.uid, start: time || null, min: p.min || null }) : ''].join('');
           addUp(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, [p.min ? `${fmtHM(p.min / 60)} h` : '', p.swim_set ? 'dein Set · aufklappen' : (p.vorgabe ? 'Vorgaben · aufklappen' : 'geplant')].filter(Boolean).join(' · '),
-            `<div class="h-row-btns">${btns}</div>`, 'is-planned', '', p.swim_set ? swimSetHtml(p.swim_set) : vorgabeHtml(p.vorgabe)), time);
+            `<div class="h-row-btns">${btns}</div>`, 'is-planned', '', p.swim_set ? swimSetHtml(p.swim_set) : vorgabeHtml(p.vorgabe)), time,
+            { sport: p.sport, title: p.title, min: p.min });
         }
       }
     }
@@ -500,7 +505,8 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
           const sp = (g.split && splitById(g.split)) || nextSplit(list);
           const btn = day.date === tKey && sp ? `<div class="h-row-btns"><a class="btn btn-sm" href="#/gym/log/${encodeURIComponent(sp.id)}">Erfassen</a></div>` : '';
           addUp(day.date, row('strength', `Gym · ${sp?.name || (g.title || '').replace(/^Gym - /, '') || 'Gym'}`,
-            [g.time || '', cal ? 'im Kalender' : 'geplant'].filter(Boolean).join(' · '), btn, 'is-planned'), g.time);
+            [g.time || '', cal ? 'im Kalender' : 'geplant'].filter(Boolean).join(' · '), btn, 'is-planned'), g.time,
+            { sport: 'strength', title: `Gym · ${sp?.name || 'Gym'}` });
         }
       }
     }
@@ -509,7 +515,7 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
     if (w) {
       src = 'weekly';
       for (const u of w.units || []) {
-        add(u.date, doneRow({ date: u.date, sport: u.sport, title: u.title, activityId: u.id, min: u.min || null, art: u.art || null, ist: u.ist || null }, u.km));
+        addDone({ date: u.date, sport: u.sport, title: u.title, activityId: u.id, min: u.min || null, art: u.art || null, ist: u.ist || null }, u.km);
       }
     }
   }
@@ -520,13 +526,14 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
       const sub = [g.durationMin ? `${fmtHM(g.durationMin / 60)} h` : '', g.quick ? 'ohne Sätze' : `${(g.exercises || []).length} Übungen`, g.note || ''].filter(Boolean).join(' · ');
       const btn = g.quick ? `<button class="btn btn-sm" data-act="gym-quick-edit" data-id="${esc(g.id)}">Ändern</button>`
         : `<a class="btn btn-sm" href="#/gym/edit/${encodeURIComponent(g.id)}">Ansehen</a>`;
-      add(g.date, row('strength', `Gym · ${name}`, sub, btn));
+      add(g.date, row('strength', `Gym · ${name}`, sub, btn), { sport: 'strength', title: `Gym · ${name}`, min: g.durationMin || null });
     }
   }
   // Dehnen (Milon)
   for (const h of getHistory().filter((x) => x.date >= from && x.date <= to)) {
     const r = routineById(h.routineId);
-    add(h.date, row(r?.id === WEEKLY_ID() ? 'weekly' : 'stretch', `Dehnen · ${shortName(r) || h.routineId}`, h.durationSec ? `${Math.max(1, Math.round(h.durationSec / 60))} min` : '', ''));
+    add(h.date, row(r?.id === WEEKLY_ID() ? 'weekly' : 'stretch', `Dehnen · ${shortName(r) || h.routineId}`, h.durationSec ? `${Math.max(1, Math.round(h.durationSec / 60))} min` : '', ''),
+      { sport: r?.id === WEEKLY_ID() ? 'weekly' : 'stretch', title: `Dehnen · ${shortName(r) || h.routineId}`, min: h.durationSec ? Math.max(1, Math.round(h.durationSec / 60)) : null });
   }
   const oldest = (trainingData()?.weeks || []).reduce((m, w) => (w.from < m ? w.from : m), from);
   const n = [...days.values()].reduce((a, l) => a + l.length, 0);
@@ -539,34 +546,9 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
   const body = (upBody ? `<div class="h-uw-sec k">Noch geplant</div>${upBody}` : '') + (doneBody ? `${upBody ? '<div class="h-uw-sec k">Erledigt</div>' : ''}${doneBody}` : '');
   const range = `${pad2(mon.getDate())}.${pad2(mon.getMonth() + 1)}.–${pad2(sun.getDate())}.${pad2(sun.getMonth() + 1)}.`;
   const html = body || `<div class="h-empty">${src || n ? 'Keine Einheiten in dieser Woche.' : 'Für diese Woche gibt es noch keine Übersicht.'}</div>`;
-  return { n, nUp, html, label, range, from, oldest, src };
+  return { n, nUp, html, label, range, from, oldest, src, items };
 }
-/** Tab „Plan“ (#/plan, v104; bis v103 Seite „Woche“ #/woche, die jetzt hierher umleitet): alle Einheiten der gewählten
- *  Woche (blätterbar), daneben bzw. darunter der Kalender (5 Wochen, bis v103 im Training-Tab) und die Auswertung.
- *  Zwischenstand bis Schritt 2 des Umbaus (Wochenansicht mit Tagesspalten wie bei Pushing Limits). */
-function renderPlan() {
-  const now = new Date();
-  const w = unitsWeekBuild(healthData(), now, hUnitsWeek);
-  app.innerHTML = `<div class="page page-mid page-woche">
-    ${pageHead({ title: 'Plan', now })}
-    <div class="tr-cols">
-    <div>
-    <div class="h-uw-nav">
-      <button class="icon-btn" data-act="h-uw-prev" aria-label="Woche davor" ${!w || w.from <= w.oldest ? 'disabled' : ''}>‹</button>
-      <div class="h-uw-range"><div class="k">${esc(w?.label || '')}</div><div>${esc(w?.range || '')}</div></div>
-      <button class="icon-btn" data-act="h-uw-next" aria-label="Woche danach" ${hUnitsWeek === 0 ? 'disabled' : ''}>›</button>
-    </div>
-    ${w && (w.n || w.nUp) ? `<p class="small muted h-uw-count">${esc([w.nUp ? `${w.nUp} geplant` : '', w.n ? `${w.n} erledigt` : ''].filter(Boolean).join(' · '))}</p>` : ''}
-    <section class="tile h-uw">${w ? w.html : '<div class="h-empty">Noch keine Daten.</div>'}</section>
-    ${hUnitsWeek === 0 ? kalBtnHtml() : ''}
-    </div>
-    <div>
-      <section class="tile gcal-card" id="tr-cal" style="margin-bottom:12px">${gcalHtml(now, gcalOffset)}</section>
-      <section class="tile tr-links">${trLinkRow('#/auswertung', 'Ganze Auswertung', 'Stunden, Erkenntnisse, Zahlen und die Vorschau auf nächste Woche')}</section>
-    </div>
-    </div>
-  </div>`;
-}
+/* Tab „Plan“ (#/plan): seit v105 in plan.js (Wochenansicht mit Tagesspalten, Monat). */
 function dehnRow(r, label, btn, { done = false, sub = '' } = {}) {
   return `<div class="h-row ${done ? 'is-done' : ''}"><span class="sdot s-stretch" aria-hidden="true"></span>
     <div class="h-row-main"><div class="h-row-title">${esc(label)}</div><div class="h-row-sub">${esc(sub || `${r.exercises.length} Übungen · ${Math.max(1, Math.round(totalDuration(r) / 60))} min`)}</div></div>
@@ -959,6 +941,7 @@ function renderKoerperAlle() {
 
 /* ---------- Aktionen (data-act="h-…") ---------- */
 function handleHeuteAction(act, el) {
+  if (typeof handlePlanAction === 'function' && handlePlanAction(act, el)) return; // plan.js
   if (handleLoadAction(act, el)) return; // belastung.js
   if (act === 'h-refresh') { refreshHealthNow(); return; }
   if (act === 'h-kal') { kalSyncNow(); return; }
@@ -968,7 +951,6 @@ function handleHeuteAction(act, el) {
     kalSyncNow();
     return;
   }
-  if (act === 'h-uw-prev' || act === 'h-uw-next') { hUnitsWeek = Math.max(0, hUnitsWeek + (act === 'h-uw-prev' ? 1 : -1)); renderPlan(); return; }
   if (act === 'h-kd-range') { kdDays = Number(el.dataset.days) || 30; renderKoerper(currentRoute().arg); return; }
   if (act === 'h-cal-prev' || act === 'h-cal-next') {
     gcalOffset = Math.max(0, gcalOffset + (act === 'h-cal-prev' ? 1 : -1));

@@ -1352,3 +1352,90 @@ button.ar-old-row { width: 100%; background: transparent; border-left: 0; border
 .tr-streaks.tr-streaks-1 { grid-template-columns: minmax(0, 1fr); }
 .page-mehr .section-title { margin-top: 6px; }
 @media (max-width: 400px) { .tab { padding: 0 14px; } }   /* 4 Tabs passen auch auf 375 px */
+
+/* ---------- v105: Tab „Plan“ (plan.js) – Woche mit Tagesspalten, Monat ---------- */
+.pl-ctrl { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin: 0 0 12px; }
+.pl-nav { display: flex; align-items: center; gap: 8px; }
+.pl-nav .icon-btn:disabled { opacity: .35; }
+.pl-range { text-align: center; min-width: 150px; font-family: var(--mono); font-size: 13px; color: var(--text-2); }
+.pl-range .k { color: var(--ink); }
+.pl-sum { padding: 12px 14px; margin-bottom: 12px; }
+.pl-sum-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.pl-total { font-family: var(--serif); font-size: 26px; line-height: 1.1; font-variant-numeric: lining-nums tabular-nums; }
+.pl-total small { font-family: var(--sans); font-size: 13px; color: var(--text-2); }
+.pl-per { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-family: var(--mono); font-size: 12.5px; color: var(--text-2); }
+.pl-per > span { display: inline-flex; align-items: center; gap: 6px; }
+.pl-per .sdot { --d: 16px; }
+.pl-bar { display: flex; height: 7px; border-radius: 4px; overflow: hidden; margin: 10px 0 6px; background: var(--hair); }
+.pl-bar i { display: block; height: 100%; }
+.pl-leg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-2); }
+.pl-leg span { display: inline-flex; align-items: center; gap: 5px; }
+.pl-leg i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.lv-locker { background: var(--sport-swim); } .lv-mittel { background: var(--sport-race); } .lv-hart { background: var(--bad); } .lv-none { background: var(--text-3); }
+
+/* Tage: iPhone untereinander, ab 768 px sieben Spalten */
+.pl-days { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.pl-day { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--hair); }
+.pl-day-h { flex: none; width: 52px; display: flex; flex-direction: column; line-height: 1.1; padding-top: 4px; }
+.pl-day-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.pl-wd { font-size: 11px; font-weight: 600; letter-spacing: .08em; color: var(--text-2); text-transform: uppercase; }
+.pl-dn { font-family: var(--serif); font-size: 22px; font-variant-numeric: lining-nums tabular-nums; }
+.pl-mo { font-size: 13px; color: var(--text-2); }
+.pl-today { font-size: 11px; color: var(--ink); font-weight: 600; }
+.pl-day.is-today .pl-dn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: 18px; }
+.pl-free { color: var(--text-2); font-size: 12.5px; padding: 8px 0; }
+.pl-race { font-size: 12px; font-weight: 600; color: var(--race-text); }
+.pl-u {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;
+  padding: 8px 10px; min-height: 44px; border: 1px solid var(--line); border-top: 3px solid var(--c, var(--line)); border-radius: 10px; background: var(--tile);
+}
+.pl-u.is-planned { border-style: dashed; border-top-style: solid; }
+.pl-u.is-missed, .pl-u.is-skipped { opacity: .6; }
+.pl-u.is-skipped .pl-u-t { text-decoration: line-through; }
+.pl-u-top { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-2); }
+.pl-u-top .sdot { --d: 16px; }
+.pl-st { margin-left: auto; }
+.pl-u.is-done .pl-st { color: var(--good); font-weight: 600; }
+.pl-u-t { font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
+.pl-u-m { font-family: var(--mono); font-size: 12px; color: var(--text-2); }
+@media (min-width: 768px) {
+  .pl-days { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+  .pl-day { flex-direction: column; align-items: stretch; gap: 6px; padding: 0; border-top: 0; }
+  .pl-day-h { width: auto; flex-direction: row; align-items: baseline; gap: 6px; padding: 0 2px 4px; border-bottom: 1px solid var(--line); }
+  .pl-day.is-today .pl-dn { width: 28px; height: 28px; font-size: 15px; }
+  .pl-day.is-past:not(.is-today) .pl-day-h { opacity: .85; }
+  .pl-u { padding: 7px 8px; }
+  .pl-u-t { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .pl-free { text-align: center; padding: 10px 0; }
+}
+.pl-below { margin-top: 14px; }
+.pl-text { padding: 12px 14px; }
+.pl-text p { margin: 6px 0; }
+.pl-sheet .pl-sheet-body { margin-top: 6px; }
+.pl-sheet .h-row { border-top: 0; }
+.pl-desc { white-space: pre-line; color: var(--text-2); margin: 6px 0 0; }
+
+/* Monat */
+.pl-month { padding: 8px 10px; }
+.pl-mrow { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)) 40px; gap: 4px; }
+.pl-mhead { font-size: 11px; font-weight: 600; letter-spacing: .08em; color: var(--text-2); text-align: center; padding: 4px 0; }
+.pl-mc {
+  display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 58px; padding: 4px 2px; font: inherit; color: inherit;
+  background: transparent; border: 0; border-top: 1px solid var(--hair); cursor: pointer;
+}
+.pl-mc:disabled { cursor: default; }
+.pl-mc.is-out { opacity: .4; }
+.pl-mc-n { font-family: var(--mono); font-size: 12.5px; }
+.pl-mc.is-today .pl-mc-n { background: var(--ink); color: var(--paper); border-radius: 999px; padding: 0 6px; }
+.pl-mc .dots i { --d: 12px; }
+.pl-mh { display: flex; align-items: center; justify-content: flex-end; font-size: 12px; color: var(--text-2); border-top: 1px solid var(--hair); }
+.pl-mleg { margin: 10px 2px 0; }
+@media (min-width: 768px) { .pl-mc { min-height: 76px; } .pl-mc .dots i { --d: 15px; } .pl-mrow { grid-template-columns: repeat(7, minmax(0, 1fr)) 56px; } }
+@media (min-width: 768px) { .pl-u-t { overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; } }
+@media (min-width: 768px) and (max-width: 1179px) {   /* iPad hochkant: Spalten ~100 px – Status nur über Rahmen (gestrichelt = geplant, blass = verpasst) */
+  .pl-days { gap: 6px; }
+  .pl-u { padding: 6px 6px; }
+  .pl-u:not(.is-done) .pl-st { display: none; }
+  .pl-u-t { font-size: 12.5px; }
+  .pl-u-m { font-size: 11px; }
+}
