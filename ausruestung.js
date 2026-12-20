@@ -171,7 +171,7 @@ function arSubText(it, s) {
   return parts.join(' · ');
 }
 
-/* ---------- Kachel im Training-Tab ---------- */
+/* ---------- Zeile in „Mehr“ (bis v103 Training-Tab) ---------- */
 function arTileHtml() {
   const cat = arCat();
   if (!cat?.items?.length) return '';
@@ -185,7 +185,7 @@ function arTileHtml() {
 function renderAusruestung(arg) {
   const cat = arCat();
   if (!cat) {
-    app.innerHTML = `<div class="page">${topbar({ backHref: '#/training', title: 'Ausrüstung' })}
+    app.innerHTML = `<div class="page">${topbar({ backHref: '#/mehr', title: 'Ausrüstung' })}
       <section class="card"><p class="small muted">Die Ausrüstung wird beim nächsten Abgleich geladen (ausruestung.json im Daten-Repository).</p></section></div>`;
     return;
   }
@@ -217,7 +217,7 @@ function arListHtml(cat, units) {
     return list.length ? `<h2 class="section-title">${esc(title)}</h2>${list.map((x) => arRowHtml(x, units)).join('')}` : '';
   }).join('');
   const stand = store.get(AR_KEYS.units, null)?.updated;
-  return `<div class="page">${topbar({ backHref: '#/training', title: 'Ausrüstung' })}
+  return `<div class="page">${topbar({ backHref: '#/mehr', title: 'Ausrüstung' })}
     ${sec || '<section class="card"><p class="small muted">Noch nichts eingetragen.</p></section>'}
     ${retired.length ? `<details class="ar-retired"><summary class="section-title">Ausgemustert (${retired.length})</summary>${retired.map((x) => arRowHtml(x, units)).join('')}</details>` : ''}
     <button class="btn ar-wide" data-act="ar-item-new">+ Rad, Schuh oder Rolle</button>

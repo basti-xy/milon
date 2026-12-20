@@ -85,6 +85,13 @@ Bei jedem größeren Umbau vorher durchgehen und am Ende abhaken. Stand: v35 (Gy
   noch nicht auswertbare Punkte eingeklappt in einer Zeile; Training-Tab: Statistik · Kleidung · Ausrüstung · Garmin als eine Liste,
   „Letzte Einheiten“ 4 + Ältere eingeklappt, Übungen je Split eingeklappt (mit „n× mehr Gewicht“)
 
+## Navigation (v104, Wunsch des Nutzers 20.12.2026 – Schritt 1 des Umbaus nach Vorbild Pushing Limits/Strava)
+- [x] ✓ Pille unten: Heute · Plan · Fortschritt · Mehr (390 × 844, 375 × 812, 820 × 1180, 1376 × 1032 angesehen); auch am iPad unten (Entscheidung des Nutzers)
+- [x] ✓ Plan (`#/plan`): Einheiten der Woche wie bisher `#/woche` (blätterbar, Erfassen, Kalender abgleichen), Kalender Gym & Dehnen 5 Wochen, Link Ganze Auswertung; iPad zwei Spalten. `#/woche` leitet um
+- [x] ✓ Fortschritt: Unterreiter Belastung · Körper · Statistik · Werte · Abend, Leiste sichtbar, zuletzt gewählter gemerkt (`milon.fortschritt.tab.v1`); Körper = die 8 Kacheln (bleiben auch auf Heute, Entscheidung des Nutzers), Detail zurück zur Herkunft
+- [x] ✓ Mehr: Gym und Dehnen (eigene Seiten `#/gym`, `#/dehnen` mit Streak, kein eigener Tab – Entscheidung des Nutzers), Werkzeuge (Kleidung, Ausrüstung, Radkarte, Garmin), Einstellungen. `#/training` leitet auf Mehr um
+- [ ] ◐ Am iPhone/iPad prüfen: Zurück aus Routine/Gym-Erfassen/Kleidung/Ausrüstung/Radkarte, Kleidung/Ausrüstung/Radkarte in Mehr (lokal ohne Sync nicht sichtbar)
+
 ## Werte
 - [x] ✓ Gruppen, Verlauf als Linie, PR-Verbesserung, Trendpfeile (iPad 2 Spalten)
 - [x] ✓ Garmin-Übungen (v83, Wunsch des Nutzers 10.12.2026): Hinweis auf #/garmin – Drill nur für Beine, einarmig, Tauchen, Sculling, Stilwechsel mitten auf der Bahn; Abschlag/Faust als Kraul (Regeln in app-daten `training/garmin_workout.py`)
