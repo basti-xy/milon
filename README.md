@@ -15,7 +15,7 @@ Hier liegt nur der Programmcode.
 | Bereich | Inhalt |
 |---|---|
 | **Heute** | Kopf (KW · Planwoche · Phase, Datum, auf dem iPad „Daten von …“), **Einschätzung** (Tagesampel aus `health/daily.json`) mit *Letzte Woche* (Headline + ✓/✗/→) und Link *Ganze Auswertung*, **Steht heute an** (Plan-Einheiten, nächster Gym-Split an den Gym-Tagen, Dehnen des Tages inkl. Nachholen – direkt startbar), **Körper** (8 Kacheln: Wert, Abweichung vom 28-Tage-Schnitt, Verlauf; „G“ = von Garmin berechnet; antippen = Detailseite 2 Wochen / 1 Monat / 6 Monate), **Diese Woche** (Stunden erledigt/geplant, Sportarten, Wochenleiste mit Punkten), **Wettkämpfe** (nächste 2 + Saisonziel), **Belastung** (Fitness · Ermüdung · Form aus `daily.json → load`, Detailseite `#/belastung` mit Verlauf, Zielkorridor aus `history.json → load.corr_lo/corr_hi` und Info); auf dem iPad zusätzlich Wochenstunden 12 Wochen und Kalender Gym & Dehnen |
-| **Plan** | Alle Einheiten der Woche (Noch geplant / Erledigt, ‹ › ältere Wochen, Erfassen, Kalender abgleichen; bis v103 Seite `#/woche`), Kalender Gym & Dehnen (5 Wochen, blätterbar), Link *Ganze Auswertung* |
+| **Plan** | Seit v105 Wochenansicht wie bei Pushing Limits: oben Woche/Monat und ‹ › (12 Wochen zurück bis nächste Woche), Kopf mit Stunden erledigt/geplant je Sportart, Gym x/Ziel und Balken Locker/Mittel/Hart (aus der Art der erledigten Einheiten), darunter die Tage (iPad 7 Spalten, iPhone untereinander) mit schlanken Karten; Antippen öffnet ein Fenster mit Erfassen, Vorgaben/Set, Uhrzeit/Tag, Kleidung. Unter den Tagen: vergangene Woche = ihre Auswertung, diese Woche = Kalender abgleichen, nächste Woche = Vorschau. Monat: Kalender mit Punkten aller Sportarten, Stunden je Woche, Tag antippen = Woche (`plan.js`) |
 | **Fortschritt** | Unterreiter (jede Seite behält ihre Adresse): **Belastung** (`#/belastung`), **Körper** (`#/koerper`, die 8 Kacheln, antippen = Verlauf), **Statistik** (`#/statistik`), **Werte** (`#/werte`: Leistungs- und Körperwerte mit Stand-Datum und Verlauf), **Abend** (`#/abend`); `#/fortschritt` öffnet den zuletzt gewählten |
 | **Mehr** | **Gym** (`#/gym`) und **Dehnen** (`#/dehnen`) als eigene Seiten, Werkzeuge (Kleidung, Ausrüstung, Radkarte, Schwimm-Sets auf die Uhr), Einstellungen |
 
@@ -45,7 +45,8 @@ Sportarten als Punkte mit Symbol (gefüllt = erledigt, Ring = offen). Beim Erfas
 |---|---|
 | `index.html`, `styles.css` | Gerüst und Design (Farben als CSS-Variablen, siehe `CLAUDE.md`) |
 | `app.js` | Router, Navigation, Dehnen (Streak, Player, Ansagen), Trainingswoche, Einstellungen, Sync, Backup |
-| `heute.js` | Heute, Plan, Mehr, Gym- und Dehnen-Seite, Auswertung, Körper (Übersicht und Details) – liest `health/daily.json` und `health/history.json` |
+| `plan.js` | Tab Plan (Woche mit Tagesspalten, Monat, Fenster je Einheit) |
+| `heute.js` | Heute, Mehr, Gym- und Dehnen-Seite, Auswertung, Körper (Übersicht und Details) – liest `health/daily.json` und `health/history.json` |
 | `gym.js` | Gym: Pläne, Protokoll mit Sync, Erfassen, Progression, Gym-Streak |
 | `werte.js` | Werte |
 | `abend.js` | Abend & Schlaf: Karte „Abend“ auf Heute, Fenster zum Eintragen (auch einmal am Tag beim ersten Öffnen), Seite `#/abend` mit Verlauf und Auswertung |
