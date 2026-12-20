@@ -1,7 +1,7 @@
 'use strict';
 
 /* =========================================================================
-   Milon – Jahre & Statistik (#/statistik, Kachel im Training-Tab)
+   Milon – Jahre & Statistik (#/statistik, früher Kachel im Training-Tab, seit v104 Unterreiter in Fortschritt)
    Daten: health/stats.json (erzeugt im Daten-Repository von training/build_stats.py):
    days = Tagesreihen (km, Stunden, Einheiten, TSS je Sportart, Gym/Dehnen, Schlaf, Gewicht), years = Jahresübersichten.
    Gruppiert wird automatisch nach Zeitraum (1 Monat = Tage, 12 Wochen bis 1 Jahr = Wochen, 2 Jahre/Alles = Monate).
@@ -188,7 +188,7 @@ function stCumSvg(d, metric, sport) {
 function renderStatistik() {
   const d = statsData();
   if (!d) {
-    app.innerHTML = `<div class="page">${topbar({ backHref: '#/training', title: 'Jahre & Statistik' })}
+    app.innerHTML = `<div class="page">${fsHead('statistik')}
       <section class="card"><p class="small muted">Noch keine Statistik geladen (<code>health/stats.json</code> im Daten-Repository).</p></section></div>`;
     loadStats().then((ok) => { if (ok && currentRoute().name === 'statistik') renderStatistik(); });
     return;
@@ -212,7 +212,7 @@ function renderStatistik() {
   const seg = (items, cur, act) => `<div class="seg st-seg" role="tablist">${items.map(([id, l]) => `<button role="tab" class="${String(id) === String(cur) ? 'is-on' : ''}" aria-selected="${String(id) === String(cur)}" data-act="${act}" data-v="${esc(String(id))}">${esc(l)}</button>`).join('')}</div>`;
   const first = agg.keys[0], last = agg.keys[agg.keys.length - 1];
   app.innerHTML = `<div class="page page-mid">
-    ${topbar({ backHref: '#/training', title: 'Jahre & Statistik' })}
+    ${fsHead('statistik')}
     <div class="ld-ctrl st-ctrl">
       ${seg(ST_METRICS.map((x) => [x.id, x.label]), stMetric, 'st-metric')}
       ${m.sports ? seg([['all', 'Alle'], ...m.sports.map((s) => [s, ST_SPORT_LABEL[s]])], stSport, 'st-sport') : ''}
@@ -314,7 +314,7 @@ function handleStatsAction(act, el) {
   return true;
 }
 
-/** Kachel im Training-Tab. */
+/** früher Kachel im Training-Tab, seit v104 Unterreiter in Fortschritt. */
 function statsTileHtml() {
   const d = statsData();
   const y = d?.years?.[d.years.length - 1];

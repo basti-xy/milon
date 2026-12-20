@@ -333,7 +333,7 @@ function renderRadkarte() {
   if (rkMap) { rkMap.remove(); rkMap = null; }
   rkEdit = { mode: 'view', sel: [], pt: null, form: null };
   const bg = store.get(RK_KEYS.bg, 'karte');
-  app.innerHTML = `<div class="page page-wide rk-page">${topbar({ backHref: '#/training', title: 'Radkarte' })}
+  app.innerHTML = `<div class="page page-wide rk-page">${topbar({ backHref: '#/mehr', title: 'Radkarte' })}
     <div class="rk-wrap">
       <div id="rk-map" class="rk-map" aria-label="Karte"><div class="rk-wait small muted">Karte wird geladen …</div></div>
       <div class="rk-ctl">

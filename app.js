@@ -1105,27 +1105,46 @@ function currentRoute() {
 }
 
 /* ---------- Hauptbereiche (untere Tab-Leiste) ---------- */
+/* v104 (Wunsch des Nutzers 20.12.2026, Vorbild Pushing Limits/Strava): Heute · Plan · Fortschritt · Mehr.
+   Fortschritt fasst Belastung, Körper, Statistik, Werte und Abend als Unterreiter zusammen (die Seiten behalten ihre Adressen),
+   Gym und Dehnen liegen unter Mehr (kein eigener Tab, Entscheidung des Nutzers), Pille bleibt auch am iPad unten. */
 const MAIN_TABS = [
   { id: 'home', href: '#/', label: 'Heute' },
-  { id: 'training', href: '#/training', label: 'Training' },
-  { id: 'werte', href: '#/werte', label: 'Werte' },
+  { id: 'plan', href: '#/plan', label: 'Plan' },
+  { id: 'fortschritt', href: '#/fortschritt', label: 'Fortschritt' },
+  { id: 'mehr', href: '#/mehr', label: 'Mehr' },
 ];
-const isMainTab = (name) => MAIN_TABS.some((t) => t.id === name);
+const FS_TABS = [['belastung', 'Belastung'], ['koerper', 'Körper'], ['statistik', 'Statistik'], ['werte', 'Werte'], ['abend', 'Abend']];
+const FS_KEY = 'milon.fortschritt.tab.v1'; // zuletzt gewählter Unterreiter
+/** Zu welchem Haupt-Tab gehört die Seite? null = Unterseite ohne Leiste (z. B. #/gym/log/…, #/koerper/hrv). */
+function tabOf(name, arg = '') {
+  if (arg) return null;
+  if (name === 'home' || name === 'plan' || name === 'mehr') return name;
+  if (FS_TABS.some(([id]) => id === name)) return 'fortschritt';
+  return null;
+}
+const isMainTab = (name, arg = '') => !!tabOf(name, arg);
 let lastMainHash = '#/'; // wohin "Zurück" aus Unterseiten führt
 const tabbarEl = document.getElementById('tabbar');
 function updateTabbar(name, arg = '') {
-  const show = !!DATA && isMainTab(name) && !arg && !(run && !run.finished); // Unterseiten (z. B. #/gym/log/…) ohne Leiste
+  const cur = tabOf(name, arg);
+  const show = !!DATA && !!cur && !(run && !run.finished);
   tabbarEl.hidden = !show;
   document.body.classList.toggle('has-tabbar', show);
   if (!show) return;
-  tabbarEl.innerHTML = MAIN_TABS.map((t) => `<a href="${t.href}" class="tab ${t.id === name ? 'is-active' : ''}" ${t.id === name ? 'aria-current="page"' : ''}>${t.label}</a>`).join('');
+  tabbarEl.innerHTML = MAIN_TABS.map((t) => `<a href="${t.href}" class="tab ${t.id === cur ? 'is-active' : ''}" ${t.id === cur ? 'aria-current="page"' : ''}>${t.label}</a>`).join('');
+}
+/** Kopf der Fortschritt-Seiten: Titel + Unterreiter (Links, damit jede Seite ihre Adresse behält). */
+function fsHead(cur) {
+  return `${pageHead({ title: 'Fortschritt' })}
+    <nav class="fs-nav" aria-label="Fortschritt">${FS_TABS.map(([id, l]) => `<a href="#/${id}" class="${id === cur ? 'is-on' : ''}" ${id === cur ? 'aria-current="page"' : ''}>${esc(l)}</a>`).join('')}</nav>`;
 }
 /** Aktuelle Hauptseite neu zeichnen (z. B. nach Sync), ohne die Scrollposition zu verlieren. */
 function rerenderCurrent() {
   if (run || modalOpen() || !DATA) return;
   const { name: n, arg } = currentRoute();
   // Unterseiten mit Eingaben (Gym erfassen) nicht neu zeichnen, sonst gingen Eingaben verloren
-  if ((isMainTab(n) && !arg) || n === 'settings' || n === 'auswertung' || n === 'koerper' || n === 'belastung' || n === 'statistik' || n === 'woche' || n === 'ausruestung' || n === 'abend') route({ keepScroll: true });
+  if (isMainTab(n, arg) || (n === 'gym' && !arg) || ['settings', 'auswertung', 'koerper', 'dehnen', 'ausruestung'].includes(n)) route({ keepScroll: true });
 }
 
 function route({ keepScroll = false } = {}) {
@@ -1145,7 +1164,8 @@ function route({ keepScroll = false } = {}) {
   playerEls = null;
   if (!keepScroll) window.scrollTo(0, 0);
   if (!DATA) { renderSetup(); return; }
-  if (isMainTab(r.name) && !r.arg) lastMainHash = location.hash || '#/';
+  if (isMainTab(r.name, r.arg) || ((r.name === 'gym' || r.name === 'dehnen') && !r.arg)) lastMainHash = location.hash || '#/';
+  if (tabOf(r.name, r.arg) === 'fortschritt') store.set(FS_KEY, r.name);
   switch (r.name) {
     case 'routine': {
       const routine = routineById(r.arg);
@@ -1163,21 +1183,32 @@ function route({ keepScroll = false } = {}) {
     case 'settings':
       renderSettings();
       return;
-    case 'dehnen': // früherer Tab – jetzt Teil von „Training“
-      redirect('#/training');
+    case 'dehnen': // seit v104 eigene Seite unter „Mehr“
+      renderDehnen(); // heute.js
       return;
     case 'gym':
-      if (!r.arg) { redirect('#/training'); return; }
-      renderGymRoute(r); // gym.js (Erfassen, Bearbeiten, Übung, Abschluss)
+      renderGymRoute(r); // gym.js (Übersicht ohne arg, Erfassen, Bearbeiten, Übung, Abschluss)
       return;
-    case 'training':
-      renderTraining(); // heute.js
+    case 'training': // früherer Tab (bis v103) – Lesezeichen und alte Links
+      redirect('#/mehr');
       return;
+    case 'plan':
+      renderPlan(); // heute.js
+      return;
+    case 'mehr':
+      renderMehr(); // heute.js
+      return;
+    case 'fortschritt': {
+      const last = store.get(FS_KEY, 'belastung');
+      redirect(`#/${FS_TABS.some(([id]) => id === last) ? last : 'belastung'}`);
+      return;
+    }
     case 'auswertung':
       renderAuswertung(); // heute.js
       return;
     case 'koerper':
-      renderKoerper(r.arg); // heute.js
+      if (r.arg) renderKoerper(r.arg); // heute.js: Detail einer Kachel
+      else renderKoerperAlle();         // heute.js: Unterreiter in Fortschritt
       return;
     case 'belastung':
       renderBelastung(); // belastung.js
@@ -1185,8 +1216,8 @@ function route({ keepScroll = false } = {}) {
     case 'statistik':
       renderStatistik(); // statistik.js
       return;
-    case 'woche':
-      renderWoche(); // heute.js
+    case 'woche': // seit v104 Teil von „Plan“
+      redirect('#/plan');
       return;
     case 'kleidung':
       renderKleidung(r.arg, r.arg2); // kleidung-seite.js
@@ -1266,7 +1297,7 @@ function pageHead({ title, brand = false, now = new Date() }) {
     </section>`}`;
 }
 
-/* Startseite „Heute“ und Seite „Training“: heute.js */
+/* Startseite „Heute“, Plan, Mehr, Gym- und Dehnen-Übersicht: heute.js */
 
 function startLink(r, label = 'Los geht’s') {
   return `<a class="btn btn-primary btn-lg" href="#/routine/${encodeURIComponent(r.id)}">${ICONS.play}<span>${esc(label)}</span></a>`;

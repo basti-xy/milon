@@ -89,7 +89,7 @@ function klCalcFromPlan(uid) {
 
 function renderKleidung(arg = '', arg2 = '') {
   if (typeof klModel !== 'function' || !klModel()) {
-    app.innerHTML = `<div class="page">${topbar({ backHref: '#/training', title: 'Was ziehe ich an?' })}
+    app.innerHTML = `<div class="page">${topbar({ backHref: '#/mehr', title: 'Was ziehe ich an?' })}
       <section class="card"><p class="small muted">Das Kleidungs-Modell wird beim nächsten Abgleich geladen (<code>kleidung-modell.json</code> im Daten-Repository).</p></section></div>`;
     return;
   }
@@ -97,7 +97,7 @@ function renderKleidung(arg = '', arg2 = '') {
   if (!klCalc) klCalc = klDefaultCalc();
   const tabs = [['rechner', 'Rechner'], ['tabelle', 'Tabelle']];
   app.innerHTML = `<div class="page page-kleidung">
-    ${topbar({ backHref: arg === 'plan' ? '#/' : '#/training', title: 'Was ziehe ich an?' })}
+    ${topbar({ backHref: arg === 'plan' ? '#/' : '#/mehr', title: 'Was ziehe ich an?' })}
     <div class="seg kl-tabs" role="tablist">${tabs.map(([v, l]) => `<button type="button" role="tab" data-klp-view="${v}" class="${klView === v ? 'is-on' : ''}" aria-selected="${klView === v}">${l}</button>`).join('')}</div>
     <div id="klp-main">${klView === 'rechner' ? klRechnerHtml() : klTabelleHtml()}</div>
   </div>`;

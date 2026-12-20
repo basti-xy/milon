@@ -42,7 +42,7 @@ function renderGarmin() {
       <div class="h-row-sub">${esc([`${fmtNum(s.meter, 0)} m`, `${s.workout.poolLength} m Bahn`, s.optional ? 'optional' : ''].filter(Boolean).join(' · '))}</div>
       ${s.ok ? '' : `<div class="h-row-ist bad">Bitte prüfen: Schritte ergeben ${fmtNum(s.meter, 0)} m, das Set ${fmtNum(s.meter_set, 0)} m.</div>`}</div></div>`).join('');
     app.innerHTML = `<div class="page page-mid page-garmin">
-      ${topbar({ backHref: '#/training', title: 'Schwimm-Sets auf die Uhr' })}
+      ${topbar({ backHref: '#/mehr', title: 'Schwimm-Sets auf die Uhr' })}
       <section class="tile"><div class="h-todo-head"><span class="k">Sets ab heute</span>${data?.updated ? `<span class="small muted">Stand ${esc(new Date(data.updated).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }))}</span>` : ''}</div>
         ${rows || '<p class="small muted">Keine eigenen Schwimm-Sets ab heute.</p>'}
         <div class="gc-pad gc-btns"><button class="btn" data-act="gc-copy" ${sets.length ? '' : 'disabled'}>Sets kopieren</button></div>

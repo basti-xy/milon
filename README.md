@@ -10,13 +10,16 @@ Alle **Inhalte und Verläufe liegen nicht in diesem Repository**, sondern in ein
 Die App liest und schreibt sie über die GitHub-API mit einem persönlichen Token, den man pro Gerät einmal in der App einträgt.
 Hier liegt nur der Programmcode.
 
-## Bereiche (schwarze Pille unten mittig)
+## Bereiche (schwarze Pille unten mittig, seit v104: Heute · Plan · Fortschritt · Mehr)
 
 | Bereich | Inhalt |
 |---|---|
 | **Heute** | Kopf (KW · Planwoche · Phase, Datum, auf dem iPad „Daten von …“), **Einschätzung** (Tagesampel aus `health/daily.json`) mit *Letzte Woche* (Headline + ✓/✗/→) und Link *Ganze Auswertung*, **Steht heute an** (Plan-Einheiten, nächster Gym-Split an den Gym-Tagen, Dehnen des Tages inkl. Nachholen – direkt startbar), **Körper** (8 Kacheln: Wert, Abweichung vom 28-Tage-Schnitt, Verlauf; „G“ = von Garmin berechnet; antippen = Detailseite 2 Wochen / 1 Monat / 6 Monate), **Diese Woche** (Stunden erledigt/geplant, Sportarten, Wochenleiste mit Punkten), **Wettkämpfe** (nächste 2 + Saisonziel), **Belastung** (Fitness · Ermüdung · Form aus `daily.json → load`, Detailseite `#/belastung` mit Verlauf, Zielkorridor aus `history.json → load.corr_lo/corr_hi` und Info); auf dem iPad zusätzlich Wochenstunden 12 Wochen und Kalender Gym & Dehnen |
-| **Training** | Gemeinsamer Kalender (5 Wochen, blätterbar: Gym, Dehnen, Wettkampf), Dehn- und Gym-Streak nebeneinander, darunter **Gym** (Wochenziel mit Aussetzen/Abhaken – Abhaken fragt Split, Dauer und Notiz, für Training ohne Handy –/Erfassen mit „+ Übung hinzufügen“, Splits, letzte Einheiten, Progression pro Übung) und **Dehnen** (Einheit des Tages, Wochen-Routine, Rhythmus, alle Routinen). Erfassen-Ansicht und Dehn-Player sind eigene Vollbild-Ansichten. Knopf **Erfassen** an jeder Einheit (Heute und Ganze Auswertung): Verpflegung (Scoops Carb-Mix → Kohlenhydrate und Natrium), bei Rad/Laufen draußen **Kleidung** (Wetter vorbelegt, Kleidungs-Temperatur und Stufe, Teile je Kategorie, Bewertung je Körperbereich), Kachel **Was ziehe ich an?** (`#/kleidung`: Rechner und Tabelle mit eigenen Regeln, Vorhersage für Plan-Einheiten), Verträglichkeit, „Wie lief’s?“, Belastungsempfinden → `einheiten.json`. Kachel **Jahre & Statistik** (`#/statistik`): Verlauf von Kilometern, Stunden, Einheiten, TSS, Schlaf und Gewicht (Zeitraum wählbar, automatisch gruppiert), Jahresvergleich und Jahresübersicht aus `health/stats.json` |
-| **Werte** | Leistungs- und Körperwerte mit Stand-Datum und Verlauf |
+| **Plan** | Alle Einheiten der Woche (Noch geplant / Erledigt, ‹ › ältere Wochen, Erfassen, Kalender abgleichen; bis v103 Seite `#/woche`), Kalender Gym & Dehnen (5 Wochen, blätterbar), Link *Ganze Auswertung* |
+| **Fortschritt** | Unterreiter (jede Seite behält ihre Adresse): **Belastung** (`#/belastung`), **Körper** (`#/koerper`, die 8 Kacheln, antippen = Verlauf), **Statistik** (`#/statistik`), **Werte** (`#/werte`: Leistungs- und Körperwerte mit Stand-Datum und Verlauf), **Abend** (`#/abend`); `#/fortschritt` öffnet den zuletzt gewählten |
+| **Mehr** | **Gym** (`#/gym`) und **Dehnen** (`#/dehnen`) als eigene Seiten, Werkzeuge (Kleidung, Ausrüstung, Radkarte, Schwimm-Sets auf die Uhr), Einstellungen |
+
+Gym und Dehnen im Einzelnen (bis v103 im Tab *Training*, `#/training` leitet auf Mehr um): **Gym** (Wochenziel mit Aussetzen/Abhaken – Abhaken fragt Split, Dauer und Notiz, für Training ohne Handy –/Erfassen mit „+ Übung hinzufügen“, Splits, letzte Einheiten, Progression pro Übung) und **Dehnen** (Einheit des Tages, Wochen-Routine, Rhythmus, alle Routinen). Erfassen-Ansicht und Dehn-Player sind eigene Vollbild-Ansichten. Knopf **Erfassen** an jeder Einheit (Heute und Ganze Auswertung): Verpflegung (Scoops Carb-Mix → Kohlenhydrate und Natrium), bei Rad/Laufen draußen **Kleidung** (Wetter vorbelegt, Kleidungs-Temperatur und Stufe, Teile je Kategorie, Bewertung je Körperbereich), Kachel **Was ziehe ich an?** (`#/kleidung`: Rechner und Tabelle mit eigenen Regeln, Vorhersage für Plan-Einheiten), Verträglichkeit, „Wie lief’s?“, Belastungsempfinden → `einheiten.json`. Kachel **Jahre & Statistik** (`#/statistik`): Verlauf von Kilometern, Stunden, Einheiten, TSS, Schlaf und Gewicht (Zeitraum wählbar, automatisch gruppiert), Jahresvergleich und Jahresübersicht aus `health/stats.json`.
 
 Unterseiten: `#/auswertung` (bisherige Karte *Trainingswoche*: Stunden → Erkenntnisse → Zahlen, blätterbar, Vorschau *Nächste Woche*),
 `#/koerper/<id>` (Detail einer Kachel). Gym erfassen: Satz per Haken (mit Uhrzeit), Leiste unten mit offenen Sätzen, Restpause
@@ -42,7 +45,7 @@ Sportarten als Punkte mit Symbol (gefüllt = erledigt, Ring = offen). Beim Erfas
 |---|---|
 | `index.html`, `styles.css` | Gerüst und Design (Farben als CSS-Variablen, siehe `CLAUDE.md`) |
 | `app.js` | Router, Navigation, Dehnen (Streak, Player, Ansagen), Trainingswoche, Einstellungen, Sync, Backup |
-| `heute.js` | Heute, Auswertung, Körper-Details, Training (Kalender, Streaks) – liest `health/daily.json` und `health/history.json` |
+| `heute.js` | Heute, Plan, Mehr, Gym- und Dehnen-Seite, Auswertung, Körper (Übersicht und Details) – liest `health/daily.json` und `health/history.json` |
 | `gym.js` | Gym: Pläne, Protokoll mit Sync, Erfassen, Progression, Gym-Streak |
 | `werte.js` | Werte |
 | `abend.js` | Abend & Schlaf: Karte „Abend“ auf Heute, Fenster zum Eintragen (auch einmal am Tag beim ersten Öffnen), Seite `#/abend` mit Verlauf und Auswertung |

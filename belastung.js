@@ -131,12 +131,12 @@ function renderBelastung() {
   const t = loadToday();
   const h = loadHistory();
   if (!t || !h) {
-    app.innerHTML = `<div class="page">${topbar({ backHref: '#/', title: 'Belastung' })}
+    app.innerHTML = `<div class="page">${fsHead('belastung')}
       <section class="card"><p class="small muted">Noch keine Trainingslast in den Tagesdaten.</p></section></div>`;
     return;
   }
   app.innerHTML = `<div class="page">
-    ${topbar({ backHref: '#/', title: 'Belastung' })}
+    ${fsHead('belastung')}
     <div class="seg ld-tabs" role="tablist">${[['verlauf', 'Verlauf'], ['info', 'Info']].map(([id, l]) => `<button role="tab" class="${loadTab === id ? 'is-on' : ''}" aria-selected="${loadTab === id}" data-act="h-ld-tab" data-v="${id}">${l}</button>`).join('')}</div>
     <div id="ld-body">${loadTab === 'info' ? loadInfoHtml() : loadVerlaufHtml(t, h)}</div>
   </div>`;

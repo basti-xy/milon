@@ -33,7 +33,7 @@ async function loadHealth() {
     } catch { /* offline oder Datei fehlt – letzter Stand bleibt */ }
   }
   if (typeof loadStats === 'function' && await loadStats()) changed = true;   // statistik.js (health/stats.json)
-  if (changed && ['home', 'koerper', 'training', 'belastung', 'werte', 'statistik', 'woche'].includes(currentRoute().name)) rerenderCurrent();
+  if (changed && ['home', 'koerper', 'plan', 'belastung', 'werte', 'statistik', 'mehr'].includes(currentRoute().name)) rerenderCurrent();
   autoRefreshFirstOpen();
 }
 
@@ -435,7 +435,7 @@ function todoHtml(d, s, a, now) {
   </section>`;
 }
 /* ---------- Alle Einheiten der Woche (Wunsch des Nutzers 27.11.2026) ----------
-   Seite „Woche“ (#/woche, Antippen der Karte „Diese Woche“): oben „Noch geplant“ (offene Plan-Einheiten ab heute, Ring-Punkt,
+   Tab „Plan“ (#/plan, bis v103 Seite „Woche“ #/woche; Antippen der Karte „Diese Woche“): oben „Noch geplant“ (offene Plan-Einheiten ab heute, Ring-Punkt,
    Uhrzeit, Link „Kleidung“), darunter „Erledigt“ (Schwimmen, Rad, Laufen mit Erfassen-Knopf, Gym, Dehnen), nicht gemachte
    Plan-Einheiten grau; ‹ › blättert Wochen zurück. Laufende Woche aus daily.json → week.days, ältere aus training/weekly.json → units;
    Gym und Dehnen aus den Milon-Daten. Knopf wie in „Steht heute an“ (einheit.js). */
@@ -541,12 +541,16 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
   const html = body || `<div class="h-empty">${src || n ? 'Keine Einheiten in dieser Woche.' : 'Für diese Woche gibt es noch keine Übersicht.'}</div>`;
   return { n, nUp, html, label, range, from, oldest, src };
 }
-/** Seite „Woche“ (#/woche): alle Einheiten der gewählten Woche, blätterbar. */
-function renderWoche() {
+/** Tab „Plan“ (#/plan, v104; bis v103 Seite „Woche“ #/woche, die jetzt hierher umleitet): alle Einheiten der gewählten
+ *  Woche (blätterbar), daneben bzw. darunter der Kalender (5 Wochen, bis v103 im Training-Tab) und die Auswertung.
+ *  Zwischenstand bis Schritt 2 des Umbaus (Wochenansicht mit Tagesspalten wie bei Pushing Limits). */
+function renderPlan() {
   const now = new Date();
   const w = unitsWeekBuild(healthData(), now, hUnitsWeek);
   app.innerHTML = `<div class="page page-mid page-woche">
-    ${topbar({ backHref: '#/', title: 'Woche' })}
+    ${pageHead({ title: 'Plan', now })}
+    <div class="tr-cols">
+    <div>
     <div class="h-uw-nav">
       <button class="icon-btn" data-act="h-uw-prev" aria-label="Woche davor" ${!w || w.from <= w.oldest ? 'disabled' : ''}>‹</button>
       <div class="h-uw-range"><div class="k">${esc(w?.label || '')}</div><div>${esc(w?.range || '')}</div></div>
@@ -555,6 +559,12 @@ function renderWoche() {
     ${w && (w.n || w.nUp) ? `<p class="small muted h-uw-count">${esc([w.nUp ? `${w.nUp} geplant` : '', w.n ? `${w.n} erledigt` : ''].filter(Boolean).join(' · '))}</p>` : ''}
     <section class="tile h-uw">${w ? w.html : '<div class="h-empty">Noch keine Daten.</div>'}</section>
     ${hUnitsWeek === 0 ? kalBtnHtml() : ''}
+    </div>
+    <div>
+      <section class="tile gcal-card" id="tr-cal" style="margin-bottom:12px">${gcalHtml(now, gcalOffset)}</section>
+      <section class="tile tr-links">${trLinkRow('#/auswertung', 'Ganze Auswertung', 'Stunden, Erkenntnisse, Zahlen und die Vorschau auf nächste Woche')}</section>
+    </div>
+    </div>
   </div>`;
 }
 function dehnRow(r, label, btn, { done = false, sub = '' } = {}) {
@@ -690,7 +700,7 @@ function weekCardHtml(d, wk, s, now) {
   }).join('');
   const uw = unitsWeekBuild(d, now, 0);
   const uwCount = uw ? [uw.nUp ? `${uw.nUp} geplant` : '', uw.n ? `${uw.n} erledigt` : ''].filter(Boolean).join(' · ') || 'Einheiten der Woche' : '';
-  return `<a class="tile h-week" href="#/woche" aria-label="Diese Woche – alle Einheiten ansehen">
+  return `<a class="tile h-week" href="#/plan" aria-label="Diese Woche – alle Einheiten ansehen">
     <div class="sec-head"><span class="k">Diese Woche</span><span class="m small muted">${pct != null ? `${pct} % ›` : '›'}</span></div>
     <div class="h-week-top">
       <div class="h-hours">${fmtHM(done)}<span>${planned ? ` von ${fmtHM(planned)} h geplant` : ' h'}</span></div>
@@ -764,7 +774,7 @@ function gcalHtml(now, offset = 0, { compact = false } = {}) {
    ========================================================================= */
 function renderAuswertung() {
   app.innerHTML = `<div class="page">
-    ${topbar({ backHref: '#/', title: 'Auswertung' })}
+    ${topbar({ backHref: lastMainHash, title: 'Auswertung' })}
     ${trainingHtml() || '<section class="card"><p class="small muted">Noch keine Wochenauswertung (training/weekly.json).</p></section>'}
   </div>`;
 }
@@ -788,7 +798,7 @@ function renderKoerper(id) {
   const d = healthData();
   const m = d?.metrics?.find((x) => x.id === id);
   const h = historyData();
-  if (!m) { redirect('#/'); return; }
+  if (!m) { redirect('#/koerper'); return; }
   const dates = h?.dates || [];
   const all = h?.metrics?.[id] || [];
   const n = kdDays < 0 ? dates.length : Math.min(kdDays, dates.length);   // „Alles“ = ab Beginn der Garmin-Uhr
@@ -804,7 +814,7 @@ function renderKoerper(id) {
   const chart = kdChartSvg(m, vs, bandLo, bandHi, avg);
   const last = ds.map((k, i) => ({ k, v: vs[i] })).filter((x) => x.v != null).slice(-7).reverse();
   app.innerHTML = `<div class="page">
-    ${topbar({ backHref: '#/', title: '' })}
+    ${topbar({ backHref: lastMainHash, title: '' })}
     <div class="k">${esc(m.label)} ${m.garmin_estimate ? gBadge() : ''}</div>
     <div class="kd-val" style="margin-top:6px">${esc(fmtMetric(m, m.value))}${m.unit ? `<small> ${esc(m.unit)}</small>` : id === 'steps' ? '<small> Ø/Tag (7 Tage)</small>' : ''}</div>
     <div class="mt-d" style="margin:4px 0 14px">${m.date ? esc(dateShort(m.date)) : ''} ${deltaHtml(m)}${m.avg28 != null ? ` · Ø 28 Tage ${esc(fmt(m.avg28))}` : ''}</div>
@@ -859,55 +869,91 @@ function kdChartSvg(m, vs, lo, hi, avg) {
 /* =========================================================================
    Training: gemeinsamer Kalender, beide Streaks, Gym und Dehnen untereinander
    ========================================================================= */
-/** Eine Zeile in der Liste „Statistik · Kleidung · Ausrüstung · Garmin“ im Training-Tab (v81, statt je einer Kachel). */
+/** Eine Zeile einer Link-Liste (v81 im Training-Tab, seit v104 in Mehr und Plan). */
 function trLinkRow(href, title, sub, warn = '') {
   return `<a class="tr-link" href="${href}"><div class="tr-link-main"><div class="tr-link-t">${esc(title)}</div>
     ${sub ? `<div class="tr-link-s">${esc(sub)}</div>` : ''}${warn ? `<div class="tr-link-s bad">${esc(warn)}</div>` : ''}</div>${ICONS.chevron}</a>`;
 }
-function renderTraining() {
-  const now = new Date();
-  const hist = getHistory();
-  const s = computeStreak(hist, now);
-  const a = computeWeekly(hist, now);
-  const hasGym = typeof gymPlans === 'function' && gymPlans();
-  const gst = hasGym ? computeGymStreak(getGymSessions(), now, weeklyTarget()) : null;
-  app.innerHTML = `<div class="page page-mid">
-    ${pageHead({ title: 'Training', now })}
-    <section class="tile gcal-card" id="tr-cal" style="margin-bottom:12px">${gcalHtml(now, gcalOffset)}</section>
-    <div class="tr-streaks">
-      <section class="tile tr-streak">
+/** Streak-Kacheln (bis v103 oben im Training-Tab, seit v104 auf den Seiten Gym und Dehnen). */
+function dehnStreakTile(s) {
+  return `<section class="tile tr-streak">
         <span class="k">Dehn-Streak</span>
         <div class="num">${s.current}<small> ${plural(s.current, 'Tag', 'Tage')}</small></div>
         <div class="sub">Rekord ${s.best} · Joker ${s.jokerUsedThisWeek ? 'diese Woche weg' : 'frei'}</div>
         <div class="sub">${esc(streakMessage(s))}</div>
-      </section>
-      ${gst ? `<section class="tile tr-streak">
+      </section>`;
+}
+function gymStreakTile(gst) {
+  return `<section class="tile tr-streak">
         <span class="k">Gym-Streak</span>
         <div class="num">${gst.current}<small> ${plural(gst.current, 'Woche', 'Wochen')}</small></div>
         <div class="sub">Rekord ${gst.best} · Joker ${gst.jokerUsedThisMonth ? 'diesen Monat weg' : 'frei'}</div>
         <div class="sub">Wochenziel ${weeklyTarget()} · ${healthData()?.week?.gym_kalender ? 'Gym-Tage aus dem Kalender' : `Gym-Tage ${esc(gymDays().map((x) => WD_SHORT[(x + 6) % 7]).join(', '))}`}</div>
-      </section>` : ''}
-    </div>
-    <section class="tile tr-links">${[typeof statsTileHtml === 'function' ? statsTileHtml() : '',
-      typeof klTileHtml === 'function' ? klTileHtml() : '',
-      typeof arTileHtml === 'function' ? arTileHtml() : '',
-      typeof rkTileHtml === 'function' ? rkTileHtml() : '',
-      typeof garminTileHtml === 'function' ? garminTileHtml() : ''].join('')}</section>
-    <div class="tr-cols">
-      <div>
-        <h2 class="section-title">Gym</h2>
-        ${hasGym ? `${gymWeekHtml(now)}${gymSectionsHtml(now)}
-          <details class="benefit" style="margin-bottom:12px"><summary>Gym-Wochen (12 Wochen)</summary>${gymStreakHtml(now)}</details>`
-          : '<section class="card"><p class="small muted">Noch keine Gym-Pläne (gym-plans.json im Daten-Repository).</p></section>'}
-      </div>
-      <div>
-        <h2 class="section-title">Dehnen</h2>
-        ${todayHtml(s, a, now)}
-        ${weeklyHtml(a, now)}
-        <details class="benefit" style="margin-bottom:12px"><summary>Dehn-Rhythmus (5 Wochen)</summary><section class="card" style="margin-top:8px">${calendarHtml(s, a, now)}</section></details>
-        <div class="routine-list">${DATA.routines.map(routineRowHtml).join('')}</div>
-      </div>
-    </div>
+      </section>`;
+}
+
+/** Tab „Mehr“ (#/mehr, v104, ersetzt den Training-Tab): Gym und Dehnen (kein eigener Tab, Entscheidung des Nutzers 20.12.2026),
+ *  Werkzeuge (Kleidung, Ausrüstung, Radkarte, Garmin-Sets) und Einstellungen. Statistik liegt jetzt unter Fortschritt. */
+function renderMehr() {
+  const now = new Date();
+  const s = computeStreak(getHistory(), now);
+  const hasGym = typeof gymPlans === 'function' && gymPlans();
+  let gymSub = 'Wochenziel, Splits, Übungen, letzte Einheiten';
+  if (hasGym) {
+    const gst = computeGymStreak(getGymSessions(), now, weeklyTarget());
+    const wc = weekCounts(dayKey(weekStart(now)));
+    gymSub = `Streak ${gst.current} ${plural(gst.current, 'Woche', 'Wochen')} · diese Woche ${wc.n} von ${wc.target}`;
+  }
+  const dehnSub = `Streak ${s.current} ${plural(s.current, 'Tag', 'Tage')} · ${s.doneToday ? 'heute erledigt' : s.expectedToday ? 'heute offen' : 'heute Pause'}`;
+  const tools = [typeof klTileHtml === 'function' ? klTileHtml() : '',
+    typeof arTileHtml === 'function' ? arTileHtml() : '',
+    typeof rkTileHtml === 'function' ? rkTileHtml() : '',
+    typeof garminTileHtml === 'function' ? garminTileHtml() : ''].join('');
+  app.innerHTML = `<div class="page page-mid page-mehr">
+    ${pageHead({ title: 'Mehr', now })}
+    <h2 class="section-title">Kraft und Beweglichkeit</h2>
+    <section class="tile tr-links">${trLinkRow('#/gym', 'Gym', gymSub)}${trLinkRow('#/dehnen', 'Dehnen', dehnSub)}</section>
+    ${tools ? `<h2 class="section-title">Werkzeuge</h2><section class="tile tr-links">${tools}</section>` : ''}
+    <h2 class="section-title">App</h2>
+    <section class="tile tr-links">${trLinkRow('#/settings', 'Einstellungen', 'Synchronisierung, Mitteilungen, Töne, Darstellung, Backup')}</section>
+  </div>`;
+}
+
+/** Seite „Gym“ (#/gym, v104 – bis v103 linke Spalte im Training-Tab). gym.js → renderGym ruft sie auf. */
+function renderGymPage() {
+  const now = new Date();
+  const gst = computeGymStreak(getGymSessions(), now, weeklyTarget());
+  app.innerHTML = `<div class="page page-mid">
+    ${topbar({ backHref: '#/mehr', title: 'Gym' })}
+    <div class="tr-streaks tr-streaks-1">${gymStreakTile(gst)}</div>
+    ${gymWeekHtml(now)}${gymSectionsHtml(now)}
+    <details class="benefit" style="margin-bottom:12px"><summary>Gym-Wochen (12 Wochen)</summary>${gymStreakHtml(now)}</details>
+  </div>`;
+}
+
+/** Seite „Dehnen“ (#/dehnen, v104 – bis v103 rechte Spalte im Training-Tab). */
+function renderDehnen() {
+  const now = new Date();
+  const hist = getHistory();
+  const s = computeStreak(hist, now);
+  const a = computeWeekly(hist, now);
+  app.innerHTML = `<div class="page page-mid">
+    ${topbar({ backHref: '#/mehr', title: 'Dehnen' })}
+    <div class="tr-streaks tr-streaks-1">${dehnStreakTile(s)}</div>
+    ${todayHtml(s, a, now)}
+    ${weeklyHtml(a, now)}
+    <details class="benefit" style="margin-bottom:12px"><summary>Dehn-Rhythmus (5 Wochen)</summary><section class="card" style="margin-top:8px">${calendarHtml(s, a, now)}</section></details>
+    <div class="routine-list">${DATA.routines.map(routineRowHtml).join('')}</div>
+  </div>`;
+}
+
+/** Fortschritt → Körper (#/koerper, v104): die 8 Kacheln wie auf Heute (bleiben dort, Entscheidung des Nutzers), Antippen = Verlauf. */
+function renderKoerperAlle() {
+  const d = healthData();
+  app.innerHTML = `<div class="page page-mid">
+    ${fsHead('koerper')}
+    ${metricsHtml(d) || '<section class="card"><p class="small muted">Noch keine Tagesdaten.</p></section>'}
+    ${d?.metrics?.length ? '<p class="footnote">Antippen zeigt den Verlauf bis zu einem Jahr und mehr.</p>' : ''}
   </div>`;
 }
 
@@ -922,7 +968,7 @@ function handleHeuteAction(act, el) {
     kalSyncNow();
     return;
   }
-  if (act === 'h-uw-prev' || act === 'h-uw-next') { hUnitsWeek = Math.max(0, hUnitsWeek + (act === 'h-uw-prev' ? 1 : -1)); renderWoche(); window.scrollTo(0, 0); return; }
+  if (act === 'h-uw-prev' || act === 'h-uw-next') { hUnitsWeek = Math.max(0, hUnitsWeek + (act === 'h-uw-prev' ? 1 : -1)); renderPlan(); return; }
   if (act === 'h-kd-range') { kdDays = Number(el.dataset.days) || 30; renderKoerper(currentRoute().arg); return; }
   if (act === 'h-cal-prev' || act === 'h-cal-next') {
     gcalOffset = Math.max(0, gcalOffset + (act === 'h-cal-prev' ? 1 : -1));

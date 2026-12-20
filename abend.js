@@ -347,7 +347,7 @@ function renderAbend() {
   };
   const nTxt = (n) => `${n} ${n === 1 ? 'Abend' : 'Abende'}`;
   app.innerHTML = `<div class="page page-mid page-abend">
-    ${topbar({ backHref: '#/', title: 'Abend & Schlaf' })}
+    ${fsHead('abend')}
     <section class="tile"><div class="h-todo-head"><span class="k">Letzte 14 Abende</span></div>${rows}</section>
     <h2 class="section-title">Auswertung</h2>
     ${res ? `<p class="small muted">${esc(`${nTxt(res.n_entries)} eingetragen${res.first_entry ? ` seit ${dateShort(res.first_entry)}` : ''} · Stand ${new Date(res.updated).toLocaleDateString('de-DE')}`)}.

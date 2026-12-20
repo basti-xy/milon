@@ -187,7 +187,7 @@ const groupHtml = (g) => `<section class="card values-group">
 function renderWerte() {
   const d = valuesData();
   app.innerHTML = `<div class="page page-mid">
-    ${pageHead({ title: 'Werte' })}
+    ${fsHead('werte')}
     ${d ? `<div class="values-grid"><div>${d.groups.map((g, i) => i % 2 ? '' : groupHtml(g)).join('')}</div><div>${d.groups.map((g, i) => i % 2 ? groupHtml(g) : '').join('')}</div></div>` : `<section class="card">
       <h2 class="card-title">Noch keine Werte</h2>
       <p class="small muted">Lege <code>${VALUES_PATH}</code> in deinem Daten-Repository an.

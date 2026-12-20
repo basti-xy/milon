@@ -393,7 +393,7 @@ function isoWeek(d) {
 }
 
 /* ---------- Gym-Bereich (auf der Seite Training, heute.js) ---------- */
-function renderGym() { redirect('#/training'); }
+function renderGym() { renderGymPage(); } // heute.js, seit v104 eigene Seite unter „Mehr“
 function gymSectionsHtml(now = new Date()) {
   const plans = gymPlans();
   const list = getGymSessions();
