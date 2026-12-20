@@ -56,9 +56,9 @@ function renderGarmin() {
           <li>Im Fenster „Aus Zwischenablage“ (oder einfügen), dann „Auf die Uhr“.</li>
           <li>Garmin Connect App am Handy öffnen – die Uhr holt die Workouts beim Abgleich.</li>
         </ol>
-        <p class="small muted">Geänderte Sets werden ersetzt, gestrichene gelöscht, unveränderte bleiben. Als Übung (Drill) laufen nur Blöcke, die die Uhr
-          nicht erkennt: Beine, einarmig, Tauchen, Sculling und Stilwechsel mitten auf der Bahn – dort zählt sie keine Bahnen, weiter per Rundentaste.
-          Abschlag und Faust laufen als Kraul. Tempo steht als Hinweis am Schritt.</p>
+        <p class="small muted">Geänderte Sets werden ersetzt, gestrichene gelöscht, unveränderte bleiben. Aufgebaut wie die Workouts von Pushing Limits:
+          nach jedem Block eine feste Pause (P:xx aus dem Set, sonst 30 s). Als Übung (Drill, weiter per Rundentaste) laufen Beine, Brett, Sculling,
+          Tauchen und einarmig – auch im Wechsel mit Kraul, weil die Uhr am ruhenden Arm nichts erfasst; Abschlag und Faust laufen als Kraul. Kein Zieltempo, das Tempo steht nur im Text.</p>
         </div>
       </section>
       <section class="tile">
