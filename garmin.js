@@ -58,7 +58,7 @@ function renderGarmin() {
         </ol>
         <p class="small muted">Geänderte Sets werden ersetzt, gestrichene gelöscht, unveränderte bleiben. Aufgebaut wie die Workouts von Pushing Limits:
           nach jedem Block eine feste Pause (P:xx aus dem Set, sonst 30 s). Als Übung (Drill, weiter per Rundentaste) laufen nur ganze Strecken ohne
-          Armzug – Beine, Brett, Sculling, Tauchen; einarmig, Abschlag, Faust und „25 Übung / 25 Kraul“ laufen als Kraul. Kein Zieltempo, das Tempo steht nur im Text.</p>
+          Armzug – Beine, Brett, Sculling, Tauchen – und alles Einarmige; Abschlag, Faust und „25 Beine / 25 Kraul“ laufen als Kraul. Kein Zieltempo, das Tempo steht nur im Text.</p>
         </div>
       </section>
       <section class="tile">
