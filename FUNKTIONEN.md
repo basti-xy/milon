@@ -88,7 +88,7 @@ Bei jedem größeren Umbau vorher durchgehen und am Ende abhaken. Stand: v35 (Gy
 ## Werte
 - [x] ✓ Gruppen, Verlauf als Linie, PR-Verbesserung, Trendpfeile (iPad 2 Spalten)
 - [x] ✓ Garmin-Übungen (v83, Wunsch des Nutzers 10.12.2026): Hinweis auf #/garmin – Drill nur für Beine, einarmig, Tauchen, Sculling, Stilwechsel mitten auf der Bahn; Abschlag/Faust als Kraul (Regeln in app-daten `training/garmin_workout.py`)
-- [ ] Schwimm-Workouts wie Pushing Limits (v103, Wunsch des Nutzers 20.12.2026): feste Pause nach jedem Block, Drill nur bei ganzen Strecken ohne Armzug, kein Zieltempo – Hinweis auf #/garmin angepasst (Umwandlung in app-daten `training/garmin_workout.py`)
+- [ ] Schwimm-Workouts wie Pushing Limits (v103, Wunsch des Nutzers 20.12.2026): feste Pause nach jedem Block, Drill bei Beinen/Sculling/Tauchen/einarmig auch im Wechsel mit Kraul, kein Zieltempo – Hinweis auf #/garmin angepasst (Umwandlung in app-daten `training/garmin_workout.py`)
 - [x] ✓ Herkunft kurz (v82): unter dem Namen nur „Stand · Quelle“ ohne Dateinamen und doppeltes „Stand“, der ganze Text beim Antippen;
   „Genutzte Schwellen“ in Belastung nennt eine gemeinsame Herkunft nur einmal
 - [x] ✓ Unter FTP, Schwellentempo und CSS grau die Schätzung aus dem Training (Spanne, Stand, ggf. Vorschlag), Tipp öffnet Belastung (v33)
