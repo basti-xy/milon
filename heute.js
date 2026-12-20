@@ -360,6 +360,23 @@ function swimSetHtml(s) {
     .map((l) => `<li${/^(Hinweis|Regel)\b/i.test(l.trim()) ? ' class="muted"' : ''}>${esc(l.trim())}</li>`).join('');
   return `<div class="h-swimset">${head ? `<div class="h-swimset-head">${esc(head)}</div>` : ''}<ul>${lines}</ul>${typeof garminLinkHtml === 'function' ? `<div>${garminLinkHtml()}</div>` : ''}</div>`;
 }
+/** Vorgaben aus Pushing Limits (v102, Wunsch des Nutzers 20.12.2026): Schritte mit Watt bzw. Tempo und Pulsbereich, Kohlenhydrate,
+   „Hinweis von Claude“ aus der Wochenauswertung. v = planned[].vorgabe aus daily.json (app-daten training/plc_vorgaben.py); Claude liest
+   die Seiten am PC ab, deshalb mit Stand – alt = Pushing Limits hat die Einheit seitdem geändert. desc = Text aus dem Plan darunter. */
+function vorgabeHtml(v, desc) {
+  if (!v) return desc ? `<p class="h-row-desc">${esc(desc)}</p>` : '';
+  const rows = (v.s || []).map((st) => {
+    const what = st.x ? `${st.x} × ${st.d || ''}` : `${st.d || ''} ${st.n || ''}`;
+    const tgt = [st.z, st.hf].filter(Boolean).join(' · ');
+    const rest = st.dr ? `<div class="h-vg-rest">Pause ${esc(st.dr)}${st.rz ? ` · ${esc(st.rz)}` : ''}</div>` : '';
+    return `<li><span class="h-vg-what">${esc(what.trim())}</span><span class="h-vg-tgt">${esc(tgt || st.note || '')}</span>${rest}</li>`;
+  }).join('');
+  const kh = v.kh ? `<div class="h-vg-kh">Kohlenhydrate: ${esc([v.kh.vorher && `${v.kh.vorher} vorher`, v.kh.waehrend, v.kh.danach && `${v.kh.danach} danach`].filter(Boolean).join(' · '))}</div>` : '';
+  const hint = v.hinweis ? `<div class="h-vg-hint"><b>Hinweis von Claude:</b> ${esc(v.hinweis)}</div>` : '';
+  const am = v.am ? new Date(`${v.am}T12:00:00`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) : '';
+  const src = `<div class="h-vg-src">Pushing Limits${am ? `, abgelesen ${esc(am)}` : ''}${v.alt ? ' – seitdem geändert, evtl. veraltet' : ''}</div>`;
+  return `<div class="h-vg">${rows ? `<ul>${rows}</ul>` : ''}${kh}${hint}${src}</div>${desc ? `<p class="h-row-desc">${esc(desc)}</p>` : ''}`;
+}
 function todoHtml(d, s, a, now) {
   const tKey = dayKey(now);
   const rows = [];
@@ -378,7 +395,7 @@ function todoHtml(d, s, a, now) {
     const tbtn = !it.done && typeof planTimeBtnHtml === 'function' ? planTimeBtnHtml(it, tKey) : '';
     rows.push(`<div class="h-row ${it.done ? 'is-done' : ''}">
       <span class="sdot s-${esc(it.sport)}" aria-hidden="true"></span>
-      <div class="h-row-main">${it.desc || it.swim_set ? `<details><summary><div class="h-row-title">${esc(title)}</div><div class="h-row-sub">${[it.min ? `${fmtHM(it.min / 60)} h` : '', tbtn ? '' : time, it.swim_set ? 'dein Set · aufklappen' : 'aus dem Plan · Details'].filter(Boolean).join(' · ')}</div></summary>${it.swim_set ? swimSetHtml(it.swim_set) : `<p class="h-row-desc">${esc(it.desc)}</p>`}</details>`
+      <div class="h-row-main">${it.desc || it.swim_set || it.vorgabe ? `<details><summary><div class="h-row-title">${esc(title)}</div><div class="h-row-sub">${[it.min ? `${fmtHM(it.min / 60)} h` : '', tbtn ? '' : time, it.swim_set ? 'dein Set · aufklappen' : (it.vorgabe ? 'Vorgaben · aufklappen' : 'aus dem Plan · Details')].filter(Boolean).join(' · ')}</div></summary>${it.swim_set ? swimSetHtml(it.swim_set) : vorgabeHtml(it.vorgabe, it.desc)}</details>`
         : `<div class="h-row-title">${esc(title)}</div><div class="h-row-sub">${it.min ? `${fmtHM(it.min / 60)} h · ` : ''}aus dem Plan</div>`}</div>
       <div class="h-row-btns">${tbtn}${typeof klPlanLinkHtml === 'function' ? klPlanLinkHtml(it) : ''}${ubtn}</div>
     </div>`);
@@ -465,8 +482,8 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
           const btns = [typeof planTimeBtnHtml === 'function' ? planTimeBtnHtml(p, day.date) : '',
             typeof klPlanLinkHtml === 'function' ? klPlanLinkHtml({ ...p, date: day.date }) : '',
             day.date === tKey && p.uid ? unitBtnHtml({ date: day.date, sport: p.sport, title: p.title, planUid: p.uid, start: time || null, min: p.min || null }) : ''].join('');
-          addUp(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, [p.min ? `${fmtHM(p.min / 60)} h` : '', p.swim_set ? 'dein Set · aufklappen' : 'geplant'].filter(Boolean).join(' · '),
-            `<div class="h-row-btns">${btns}</div>`, 'is-planned', '', swimSetHtml(p.swim_set)), time);
+          addUp(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, [p.min ? `${fmtHM(p.min / 60)} h` : '', p.swim_set ? 'dein Set · aufklappen' : (p.vorgabe ? 'Vorgaben · aufklappen' : 'geplant')].filter(Boolean).join(' · '),
+            `<div class="h-row-btns">${btns}</div>`, 'is-planned', '', p.swim_set ? swimSetHtml(p.swim_set) : vorgabeHtml(p.vorgabe)), time);
         }
       }
     }
