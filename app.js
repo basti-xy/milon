@@ -1128,7 +1128,8 @@ let lastMainHash = '#/'; // wohin "Zurück" aus Unterseiten führt
 const tabbarEl = document.getElementById('tabbar');
 function updateTabbar(name, arg = '') {
   const cur = tabOf(name, arg);
-  const show = !!DATA && !!cur && !(run && !run.finished);
+  const show = !!DATA && !!cur && !(run && !run.finished) && name !== 'radkarte';   // Radkarte: Vollbild ohne Leiste (v109)
+  document.body.classList.toggle('is-rk-full', !!DATA && name === 'radkarte');
   tabbarEl.hidden = !show;
   document.body.classList.toggle('has-tabbar', show);
   if (!show) return;

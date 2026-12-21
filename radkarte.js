@@ -346,10 +346,11 @@ function renderRadkarte() {
           <button data-act="rk-mode" data-mode="strecke">Strecke</button>
           <button data-act="rk-mode" data-mode="punkt">Punkt</button>
         </div>
+        <button class="btn btn-sm rk-info-btn" data-act="rk-info" aria-expanded="false" aria-controls="rk-info">Ebenen</button>
       </div>
       <div id="rk-panel" class="rk-panel" hidden></div>
+      <div id="rk-info" class="rk-info" hidden></div>
     </div>
-    <div id="rk-info"></div>
   </div>`;
   const myHash = location.hash;
   Promise.all([rkLoadLeaflet(), rkLoad()]).then(() => {
@@ -807,9 +808,18 @@ function rkPanel(html) {
   if (!el) return;
   el.hidden = !html;
   el.innerHTML = html;
+  if (html) rkInfoShow(false);   // Vollbild (v109): Bearbeiten-Fenster und Ebenen teilen sich den unteren Rand
+}
+/** Ebenen & Legende als Fenster über der Vollbild-Karte (v109, Wunsch des Nutzers 21.12.2026). */
+function rkInfoShow(show) {
+  const el = document.getElementById('rk-info');
+  if (!el) return;
+  el.hidden = !show;
+  document.querySelector('[data-act="rk-info"]')?.setAttribute('aria-expanded', String(show));
 }
 
 async function rkOnMapClick(e) {
+  if (rkEdit.mode === 'view') rkInfoShow(false);
   if (rkEdit.mode === 'view' || rkEdit.mode === 'unsicher') return;
   if (rkEdit.mode === 'punkt') { rkNewPoint(e.latlng); return; }
   if (rkMap.getZoom() < 14) { rkMap.setView(e.latlng, 15); return; }
@@ -1073,6 +1083,9 @@ function handleRkAction(act, el) {
     el.classList.toggle('is-on', on[el.dataset.id]);
     el.setAttribute('aria-pressed', String(on[el.dataset.id]));
     rkApplyLayers();
+  } else if (act === 'rk-info') {
+    const el2 = document.getElementById('rk-info');
+    rkInfoShow(!!el2?.hidden);
   } else if (act === 'rk-bg') {
     store.set(RK_KEYS.bg, el.dataset.bg);
     el.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('is-on', b === el));
