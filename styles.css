@@ -1449,3 +1449,32 @@ button.ar-old-row { width: 100%; background: transparent; border-left: 0; border
 .h-open-more summary { padding: 10px 14px; border-top: 1px solid var(--hair); cursor: pointer; color: var(--text-2); }
 .h-next-row { width: 100%; text-align: left; font: inherit; color: inherit; background: transparent; border: 0; border-top: 1px solid var(--hair); cursor: pointer; }
 .h-next-row svg { flex: none; width: 16px; height: 16px; color: var(--text-2); }
+
+/* ---------- v107: Fortschritt → Wochen (km/Stunden je Woche wie Strava) ---------- */
+.wk-card { padding: 14px; margin-top: 12px; }
+.wk-head { margin-bottom: 10px; }
+.wk-big { font-family: var(--serif); font-size: 34px; line-height: 1.1; margin: 2px 0; font-variant-numeric: lining-nums tabular-nums; }
+.wk-chart { position: relative; display: flex; gap: 6px; }
+.wk-y { position: relative; width: 34px; flex: none; }
+.wk-y span { position: absolute; right: 0; transform: translateY(-50%); font-family: var(--mono); font-size: 10px; color: var(--text-2); line-height: 1; }
+.wk-plot { position: relative; flex: 1; height: 190px; margin: 8px 8px 0 0; }
+.wk-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wk-grid { stroke: var(--hair); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.wk-guide { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.wk-line { fill: none; stroke: var(--c, var(--ink)); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.wk-area { fill: var(--c, var(--ink)); opacity: .1; }
+.wk-dot { position: absolute; width: 9px; height: 9px; border-radius: 50%; background: var(--tile); border: 2px solid var(--c, var(--ink)); transform: translate(-50%, -50%); pointer-events: none; }
+.wk-dot.is-now { border-style: dashed; }
+.wk-dot.is-sel { width: 14px; height: 14px; background: var(--c, var(--ink)); border-style: solid; }
+.wk-hits { position: absolute; inset: -8px -4px; display: flex; }
+.wk-hit { flex: 1; min-width: 0; background: transparent; border: 0; padding: 0; cursor: pointer; }
+.wk-months { position: relative; height: 18px; margin: 6px 8px 4px 40px; }
+.wk-months span { position: absolute; transform: translateX(-50%); font-family: var(--mono); font-size: 10.5px; color: var(--text-2); white-space: nowrap; }
+.wk-days { margin-top: 8px; }
+.wk-none { margin: 10px 0 4px; }
+.wk-stats { margin-top: 12px; }
+.wk-line-now { stroke-dasharray: 4 4; }
+.wk-plan { background: none; border: 0; padding: 0; color: var(--ink); cursor: pointer; font-family: inherit; }
+.wk-plot.is-dense .wk-dot { width: 6px; height: 6px; border-width: 1.5px; }
+.wk-plot.is-dense .wk-dot.is-sel { width: 11px; height: 11px; }
+@media (min-width: 768px) { .wk-plot { height: 260px; } }

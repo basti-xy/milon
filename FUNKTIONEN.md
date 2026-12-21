@@ -95,6 +95,9 @@ Bei jedem größeren Umbau vorher durchgehen und am Ende abhaken. Stand: v35 (Gy
 - [ ] ◐ Am iPhone/iPad prüfen: Uhrzeit/Tag verschieben und Kleidung aus dem Fenster, Silbentrennung in Safari am iPad hochkant
 - [ ] ◐ Am iPhone/iPad prüfen: Zurück aus Routine/Gym-Erfassen/Kleidung/Ausrüstung/Radkarte, Kleidung/Ausrüstung/Radkarte in Mehr (lokal ohne Sync nicht sichtbar)
 
+## Wochen (Fortschritt)
+- [x] ✓ Wochen-Grafik wie Strava (v107, Wunsch des Nutzers 21.12.2026, Entscheidungen: eigener Reiter in Fortschritt, eine Sportart, km und Zeit, 12 Wochen + länger): Umschalter Laufen/Rad/Schwimmen, Kilometer/Stunden, 12 Wochen / 6 Monate / 1 Jahr; oben Wert der gewählten Woche (Standard laufende) mit km bzw. Zeit und Einheiten; Linie mit Punkten, laufende Woche gestrichelt; Punkt antippen = Woche mit Tageswerten und „Woche im Plan“; Ø Woche und beste Woche aus fertigen Wochen, Summe über den Zeitraum (390 und 1376 px angesehen)
+
 ## Werte
 - [x] ✓ Gruppen, Verlauf als Linie, PR-Verbesserung, Trendpfeile (iPad 2 Spalten)
 - [x] ✓ Garmin-Übungen (v83, Wunsch des Nutzers 10.12.2026): Hinweis auf #/garmin – Drill nur für Beine, einarmig, Tauchen, Sculling, Stilwechsel mitten auf der Bahn; Abschlag/Faust als Kraul (Regeln in app-daten `training/garmin_workout.py`)
