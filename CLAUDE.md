@@ -25,7 +25,12 @@ Vorlage: `app-daten/milon-design/D-iPhone.html` und `D-iPad.html` (privat, enth�
   Punkte: `.sdot.s-<sport>`, in Leisten `.dots i.s-<sport>` (Klasse `o` = Ring/offen). Text-Kontrast ≥ 4,5 : 1 auf `--tile` prüfen.
 - Schriften selbst gehostet (`fonts/`, in `sw.js` ASSETS): Newsreader (Überschriften, große Zahlen, `lining-nums tabular-nums`),
   IBM Plex Sans (Text; Labels `.k` in Kapitälchen-Stil, 10,5 px, Sperrung .12em), IBM Plex Mono (kleine Zahlen). Kein Google-Fonts-CDN.
-- Kacheln Radius 14 px, 1 px Rand, keine Schatten, keine Verläufe, kein Blur, kein Leuchten, keine Emojis.
+- Radien nur über Variablen (v108, Wunsch des Nutzers 21.12.2026: „wie Apple“): `--radius-xs` 6, `--radius-sm` 10 (Felder, eckige Knöpfe), `--radius` 14 (Kacheln),
+  `--radius-lg` 20 (Fenster/Sheets), `--radius-pill` (Pillen); Kreise 50 %. Zu jedem Radius-Variablen-Wert `corner-shape: var(--corner)` (Squircle = Apple-Ecken,
+  Safari ab iOS 27.3, Chrome 139). Mit Squircle-Unterstützung setzt `@supports` die Stufen auf 8/14/20/28 px, weil Squircle-Ecken bei gleicher Zahl kleiner wirken.
+  Pillen und Kreise bleiben rund. Nur winzige Daten-Marken (Balken, Legenden ≤ 4 px) haben feste Werte.
+- Antippflächen ≥ 44 px; wo das Element sichtbar kleiner bleiben soll, unsichtbar über `::before` vergrößern (Abschnitt „Antippfläche“ am Ende von `styles.css`).
+- Kacheln 1 px Rand, keine Schatten, keine Verläufe, kein Blur, kein Leuchten, keine Emojis.
   Papierkörnung: kleine gekachelte SVG-Rauschfläche in `body::before` (auf dem iPad auf Performance achten, sonst PNG).
 - Alle Knöpfe gleich: Umriss 1,5 px Tinte, Pille, ≥ 44 px hoch – nichts gefüllt Schwarzes, nichts sticht heraus.
   Navigation (v104, Wunsch des Nutzers 20.12.2026): schwarze Pille unten mittig, auch am iPad (Heute · Plan · Fortschritt · Mehr; `MAIN_TABS`/`tabOf` in `app.js`),
