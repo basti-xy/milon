@@ -31,6 +31,8 @@ Vorlage: `app-daten/milon-design/D-iPhone.html` und `D-iPad.html` (privat, enth�
   Pillen und Kreise bleiben rund. Nur winzige Daten-Marken (Balken, Legenden ≤ 4 px) haben feste Werte.
 - Schriftgrößen nur über die Skala (v110): `--fs-2xs` 10,5 (Labels in Kapitälchen) · `--fs-xs` 11,5 · `--fs-sm` 12,5 · `--fs-md` 13,5 (`.small`) · `--fs-base` 15 (Text) ·
   `--fs-lg` 17 · `--fs-xl` 20 · `--fs-2xl` 24 · `--fs-3xl` 30. Ausnahmen: Eingabefelder 16 px (iPhone zoomt sonst), große Zahlen ≥ 34 px/`clamp`, winzige Diagramm-Beschriftungen < 10 px.
+- Oben unscharf (v111, Hinweis des Nutzers 21.12.2026): iOS macht als Web-App einen Streifen unter der Statusleiste unscharf, breiter als `safe-area-inset-top`.
+  Alles Feste oder Erste oben nie an `--safe-top`, sondern an `--top-clear` (= Safe Area + `--blur-edge`, nur in `display-mode: standalone` 16 px, geschätzt) bzw. `--top-gap` ausrichten.
 - Antippflächen ≥ 44 px; wo das Element sichtbar kleiner bleiben soll, unsichtbar über `::before` vergrößern (Abschnitt „Antippfläche“ am Ende von `styles.css`).
 - Kacheln 1 px Rand, keine Schatten, keine Verläufe, kein Blur, kein Leuchten, keine Emojis.
   Papierkörnung: kleine gekachelte SVG-Rauschfläche in `body::before` (auf dem iPad auf Performance achten, sonst PNG).
