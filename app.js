@@ -1114,7 +1114,7 @@ const MAIN_TABS = [
   { id: 'fortschritt', href: '#/fortschritt', label: 'Fortschritt' },
   { id: 'mehr', href: '#/mehr', label: 'Mehr' },
 ];
-const FS_TABS = [['belastung', 'Belastung'], ['koerper', 'Körper'], ['statistik', 'Statistik'], ['werte', 'Werte'], ['abend', 'Abend']];
+const FS_TABS = [['wochen', 'Wochen'], ['belastung', 'Belastung'], ['koerper', 'Körper'], ['statistik', 'Statistik'], ['werte', 'Werte'], ['abend', 'Abend']];
 const FS_KEY = 'milon.fortschritt.tab.v1'; // zuletzt gewählter Unterreiter
 /** Zu welchem Haupt-Tab gehört die Seite? null = Unterseite ohne Leiste (z. B. #/gym/log/…, #/koerper/hrv). */
 function tabOf(name, arg = '') {
@@ -1199,8 +1199,8 @@ function route({ keepScroll = false } = {}) {
       renderMehr(); // heute.js
       return;
     case 'fortschritt': {
-      const last = store.get(FS_KEY, 'belastung');
-      redirect(`#/${FS_TABS.some(([id]) => id === last) ? last : 'belastung'}`);
+      const last = store.get(FS_KEY, 'wochen');
+      redirect(`#/${FS_TABS.some(([id]) => id === last) ? last : 'wochen'}`);
       return;
     }
     case 'auswertung':
@@ -1215,6 +1215,9 @@ function route({ keepScroll = false } = {}) {
       return;
     case 'statistik':
       renderStatistik(); // statistik.js
+      return;
+    case 'wochen':
+      renderWochen(); // statistik.js (v107: km/Stunden je Woche wie Strava)
       return;
     case 'woche': // seit v104 Teil von „Plan“
       redirect('#/plan');

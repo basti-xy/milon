@@ -302,6 +302,15 @@ function stYearHtml(d, y) {
 }
 
 function handleStatsAction(act, el) {
+  if (act.startsWith('st-wk-')) {   // Fortschritt → Wochen (v107)
+    if (act === 'st-wk-sport') { wkSport = el.dataset.v; }
+    else if (act === 'st-wk-metric') { wkMetric = el.dataset.v === 'h' ? 'h' : 'km'; }
+    else if (act === 'st-wk-range') { wkRange = Number(el.dataset.v) || 12; wkSel = null; }
+    else if (act === 'st-wk-sel') { wkSel = Number(el.dataset.i); }
+    else return false;
+    const y = window.scrollY; renderWochen(); window.scrollTo(0, y);
+    return true;
+  }
   if (act === 'st-metric') { stMetric = el.dataset.v; stSel = null; }
   else if (act === 'st-sport') { stSport = el.dataset.v; stSel = null; }
   else if (act === 'st-range') { stRange = el.dataset.v; stSel = null; }
@@ -321,4 +330,120 @@ function statsTileHtml() {
   return trLinkRow('#/statistik', 'Jahre & Statistik', y
     ? `${y.year}: ${stFmt(y.sports.swim.km)} km Schwimmen · ${stFmt(y.sports.bike.km)} km Rad · ${stFmt(y.sports.run.km)} km Laufen · ${stFmt(y.hours)} h`
     : 'Kilometer, Stunden und Jahresübersichten');
+}
+
+/* =========================================================================
+   Fortschritt → Wochen (#/wochen, v107, Wunsch des Nutzers 21.12.2026 – wie Strava): eine Sportart (Laufen/Rad/Schwimmen),
+   Kilometer oder Stunden je Woche als Linie mit Punkten, 12 Wochen (umschaltbar 6 Monate / 1 Jahr). Woche antippen = Wert,
+   Tage dieser Woche und Link in den Plan. Daten: health/stats.json → days (wie Statistik; Stunden beim Schwimmen inkl. Pausenregel).
+   ========================================================================= */
+const WK_SPORTS = [['run', 'Laufen'], ['bike', 'Rad'], ['swim', 'Schwimmen']];
+const WK_RANGES = [[12, '12 Wochen'], [26, '6 Monate'], [52, '1 Jahr']];
+let wkSport = 'run', wkMetric = 'km', wkRange = 12, wkSel = null;   // wkSel = Index der gewählten Woche (null = laufende)
+
+/** Wochensummen (Montag als Schlüssel) der letzten n Wochen bis zur laufenden. */
+function wkSeries(d, sport, n, now = new Date()) {
+  const mon0 = weekStart(now);
+  const weeks = Array.from({ length: n }, (_, i) => dayKey(addDays(mon0, -7 * (n - 1 - i))));
+  const idx = new Map(weeks.map((w, i) => [w, i]));
+  const km = Array(n).fill(0), h = Array(n).fill(0), cnt = Array(n).fill(0);
+  const dates = d.days.dates, K = d.days[`${sport}_km`] || [], H = d.days[`${sport}_h`] || [], N = d.days[`${sport}_n`] || [];
+  for (let i = dates.length - 1; i >= 0; i--) {
+    if (dates[i] < weeks[0]) break;
+    const j = idx.get(stGroupKey(dates[i], 'week'));
+    if (j == null) continue;
+    km[j] += K[i] || 0; h[j] += H[i] || 0; cnt[j] += N[i] || 0;
+  }
+  return { weeks, km, h, n: cnt };
+}
+/** Schöne Obergrenze für die Achse. */
+function wkNiceMax(v) {
+  if (v <= 0) return 1;
+  const p = 10 ** Math.floor(Math.log10(v)), f = v / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+}
+const wkFmt = (metric, sport, v) => (metric === 'h' ? `${fmtHM(v)} h` : `${stFmt(v, sport === 'bike' && v >= 100 ? 0 : 1)} km`);
+const wkRangeText = (mon) => { const a = parseDay(mon), b = addDays(a, 6); return `${a.getDate()}.${a.getMonth() + 1}.–${b.getDate()}.${b.getMonth() + 1}.`; };
+
+function renderWochen() {
+  const d = statsData();
+  if (!d) {
+    app.innerHTML = `<div class="page page-mid">${fsHead('wochen')}
+      <section class="card"><p class="small muted">Noch keine Statistik geladen (<code>health/stats.json</code> im Daten-Repository).</p></section></div>`;
+    loadStats().then((ok) => { if (ok && currentRoute().name === 'wochen') renderWochen(); });
+    return;
+  }
+  const now = new Date();
+  const s = wkSeries(d, wkSport, wkRange, now);
+  const vals = wkMetric === 'h' ? s.h : s.km;
+  const n = vals.length;
+  const sel = wkSel == null || wkSel >= n ? n - 1 : wkSel;
+  const max = wkNiceMax(Math.max(...vals) * 1.05);
+  const x = (i) => (n === 1 ? 50 : (i / (n - 1)) * 100);
+  const y = (v) => 100 - (v / max) * 100;
+  const pt = (i) => `${x(i).toFixed(2)},${y(vals[i]).toFixed(2)}`;
+  const pts = vals.map((v, i) => pt(i)).join(' ');
+  const ptsDone = vals.slice(0, n - 1).map((v, i) => pt(i)).join(' ');   // fertige Wochen durchgezogen, laufende gestrichelt
+  const grid = [0.25, 0.5, 0.75, 1].map((f) => `<line x1="0" x2="100" y1="${y(max * f)}" y2="${y(max * f)}" class="wk-grid"/>`).join('');
+  const yl = [0, 0.5, 1].map((f) => `<span style="top:${y(max * f)}%">${esc(wkMetric === 'h' ? fmtHM(max * f) : stFmt(max * f, max < 10 ? 1 : 0))}</span>`).join('');
+  const dots = vals.map((v, i) => `<i class="wk-dot ${i === sel ? 'is-sel' : ''} ${i === n - 1 ? 'is-now' : ''}" style="left:${x(i)}%;top:${y(v)}%"></i>`).join('');
+  const hits = vals.map((v, i) => `<button type="button" class="wk-hit" data-act="st-wk-sel" data-i="${i}" aria-label="${esc(`KW ${isoWeek(parseDay(s.weeks[i]))}: ${wkFmt(wkMetric, wkSport, v)}`)}"></button>`).join('');
+  // Monate unter der Achse (erste Woche eines Monats)
+  const months = s.weeks.map((w, i) => ({ i, m: parseDay(w).getMonth(), first: i === 0 || parseDay(s.weeks[i - 1]).getMonth() !== parseDay(w).getMonth() }))
+    .filter((o) => o.first && (n <= 12 || o.i > 0)).filter((o, k) => n <= 26 || k % 2 === 0)   // 1 Jahr: jeden zweiten Monat
+    .map((o) => `<span style="left:${x(o.i)}%">${ST_MON[o.m]}</span>`).join('');
+  const wk = s.weeks[sel];
+  const isNow = sel === n - 1;
+  const sum = vals.reduce((a, v) => a + v, 0);
+  const done = n > 1 ? vals.slice(0, n - 1) : vals;   // Ø und beste Woche nur aus fertigen Wochen
+  const avg = done.reduce((a, v) => a + v, 0) / done.length;
+  const best = Math.max(...done);
+  // Tage der gewählten Woche mit Wert
+  const di = d.days.dates.indexOf(wk);
+  const dayVals = [];
+  for (let k = 0; k < 7; k++) {
+    const key = dayKey(addDays(parseDay(wk), k));
+    const i = di >= 0 ? di + k : d.days.dates.indexOf(key);
+    if (i < 0 || d.days.dates[i] !== key) continue;
+    const v = (wkMetric === 'h' ? d.days[`${wkSport}_h`] : d.days[`${wkSport}_km`])?.[i] || 0;
+    if (v > 0) dayVals.push(`<li><span>${esc(dateShort(key))}</span><span class="m">${esc(wkFmt(wkMetric, wkSport, v))}</span></li>`);
+  }
+  const off = Math.round((weekStart(now) - parseDay(wk)) / (7 * DAY_MS));
+  const planLink = typeof plMaxOffset === 'function' && off <= plMaxOffset(now) ? `<button class="link wk-plan" data-act="h-pl-goto" data-off="${off}">Woche im Plan</button>` : '';
+  const seg = (items, cur, act) => `<div class="seg st-seg" role="tablist">${items.map(([id, l]) => `<button role="tab" class="${String(id) === String(cur) ? 'is-on' : ''}" aria-selected="${String(id) === String(cur)}" data-act="${act}" data-v="${esc(String(id))}">${esc(l)}</button>`).join('')}</div>`;
+  app.innerHTML = `<div class="page page-mid">
+    ${fsHead('wochen')}
+    <div class="ld-ctrl st-ctrl">
+      ${seg(WK_SPORTS, wkSport, 'st-wk-sport')}
+      ${seg([['km', 'Kilometer'], ['h', 'Stunden']], wkMetric, 'st-wk-metric')}
+      ${seg(WK_RANGES, wkRange, 'st-wk-range')}
+    </div>
+    <section class="tile wk-card s-${esc(wkSport)}">
+      <div class="wk-head">
+        <div class="k">${isNow ? 'Diese Woche' : `KW ${isoWeek(parseDay(wk))}`} · ${esc(wkRangeText(wk))}</div>
+        <div class="wk-big">${esc(wkFmt(wkMetric, wkSport, vals[sel]))}</div>
+        <div class="small muted">${esc([wkMetric === 'h' ? wkFmt('km', wkSport, s.km[sel]) : wkFmt('h', wkSport, s.h[sel]), `${s.n[sel]} ${s.n[sel] === 1 ? 'Einheit' : 'Einheiten'}`].join(' · '))}</div>
+      </div>
+      <div class="wk-chart">
+        <div class="wk-y">${yl}</div>
+        <div class="wk-plot ${n > 26 ? 'is-dense' : ''}">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${grid}
+            <line x1="${x(sel)}" x2="${x(sel)}" y1="0" y2="100" class="wk-guide"/>
+            <polygon points="0,100 ${pts} 100,100" class="wk-area"/>
+            ${n > 1 ? `<polyline points="${ptsDone}" class="wk-line"/><polyline points="${pt(n - 2)} ${pt(n - 1)}" class="wk-line wk-line-now"/>` : ''}</svg>
+          ${dots}
+          <div class="wk-hits">${hits}</div>
+        </div>
+      </div>
+      <div class="wk-months">${months}</div>
+      ${dayVals.length ? `<ul class="kd-list wk-days">${dayVals.join('')}</ul>` : `<p class="small muted wk-none">${isNow ? 'Diese Woche noch nichts.' : 'In dieser Woche nichts.'}</p>`}
+      ${planLink}
+    </section>
+    <div class="kd-stats wk-stats">
+      <div><span class="k">Ø Woche</span><strong>${esc(wkFmt(wkMetric, wkSport, avg))}</strong></div>
+      <div><span class="k">Beste Woche</span><strong>${esc(wkFmt(wkMetric, wkSport, best))}</strong></div>
+      <div><span class="k">Summe</span><strong>${esc(wkFmt(wkMetric, wkSport, sum))}</strong></div>
+    </div>
+    <p class="footnote">Punkt antippen zeigt die Woche. Die laufende Woche ist noch nicht fertig (gestrichelt) und zählt nicht für Ø und beste Woche.${wkMetric === 'h' && wkSport === 'swim' ? ' Schwimmen: Zeit mit Pausen bis zur geplanten Pausenzeit (wie in der Statistik).' : ''}</p>
+  </div>`;
 }
