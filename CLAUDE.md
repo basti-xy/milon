@@ -29,6 +29,8 @@ Vorlage: `app-daten/milon-design/D-iPhone.html` und `D-iPad.html` (privat, enth�
   `--radius-lg` 20 (Fenster/Sheets), `--radius-pill` (Pillen); Kreise 50 %. Zu jedem Radius-Variablen-Wert `corner-shape: var(--corner)` (Squircle = Apple-Ecken,
   Safari ab iOS 27.3, Chrome 139). Mit Squircle-Unterstützung setzt `@supports` die Stufen auf 8/14/20/28 px, weil Squircle-Ecken bei gleicher Zahl kleiner wirken.
   Pillen und Kreise bleiben rund. Nur winzige Daten-Marken (Balken, Legenden ≤ 4 px) haben feste Werte.
+- Schriftgrößen nur über die Skala (v110): `--fs-2xs` 10,5 (Labels in Kapitälchen) · `--fs-xs` 11,5 · `--fs-sm` 12,5 · `--fs-md` 13,5 (`.small`) · `--fs-base` 15 (Text) ·
+  `--fs-lg` 17 · `--fs-xl` 20 · `--fs-2xl` 24 · `--fs-3xl` 30. Ausnahmen: Eingabefelder 16 px (iPhone zoomt sonst), große Zahlen ≥ 34 px/`clamp`, winzige Diagramm-Beschriftungen < 10 px.
 - Antippflächen ≥ 44 px; wo das Element sichtbar kleiner bleiben soll, unsichtbar über `::before` vergrößern (Abschnitt „Antippfläche“ am Ende von `styles.css`).
 - Kacheln 1 px Rand, keine Schatten, keine Verläufe, kein Blur, kein Leuchten, keine Emojis.
   Papierkörnung: kleine gekachelte SVG-Rauschfläche in `body::before` (auf dem iPad auf Performance achten, sonst PNG).
