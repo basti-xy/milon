@@ -73,7 +73,11 @@
   --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --safe-top: env(safe-area-inset-top, 0px);
-  --top-gap: calc(var(--safe-top) + 20px);
+  /* iOS (ab 26) macht als Web-App auf dem Home-Bildschirm einen Streifen unter der Statusleiste unscharf – breiter als safe-area-inset-top.
+     --blur-edge = geschätzte Zusatzhöhe (Beobachtung des Nutzers 21.12.2026: Text bei Abstand 20 px oben noch unscharf); im Browser 0. v111 */
+  --blur-edge: 0px;
+  --top-clear: calc(var(--safe-top) + var(--blur-edge));   /* ab hier ist alles scharf – für feste Elemente oben */
+  --top-gap: calc(var(--top-clear) + 20px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   font-family: var(--sans);
 }
@@ -82,6 +86,8 @@
 @supports (corner-shape: squircle) {
   :root { --radius-xs: 8px; --radius-sm: 14px; --radius: 20px; --radius-lg: 28px; }
 }
+
+@media (display-mode: standalone) { :root { --blur-edge: 16px; } }
 
 /* Dunkles Layout – body.is-dark, siehe applyTheme() in app.js (Erfassen: captureDark, übrige App: appTheme).
    Echtes Schwarz (OLED), helle Tinte, Sportfarben aufgehellt (Kontrast ≥ 4,5 : 1 auf --tile). */
@@ -516,7 +522,7 @@ body.has-tabbar .page { padding-bottom: calc(96px + var(--safe-bottom)); }
   position: fixed; inset: 0; z-index: 2;
   display: grid; grid-template-rows: auto 1fr auto;
   background: var(--paper);
-  padding-top: calc(var(--top-gap) - 10px);
+  padding-top: calc(var(--top-clear) + 10px);
 }
 .player.kind-transition, .player.kind-switch { --kind: var(--transition); }
 .player.kind-rest { --kind: var(--rest); }
@@ -569,7 +575,7 @@ body.has-tabbar .page { padding-bottom: calc(96px + var(--safe-bottom)); }
 }
 
 /* ---------- Fertig ---------- */
-.page-done { text-align: center; padding-top: calc(40px + var(--safe-top)); }
+.page-done { text-align: center; padding-top: calc(40px + var(--top-clear)); }
 .done-check { width: 76px; height: 76px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid var(--good); color: var(--good); }
 .done-check .ico { width: 40px; height: 40px; stroke-width: 2.4; }
 .done-title { font-family: var(--serif); font-weight: 500; font-size: 2.2rem; margin: 16px 0 4px; }
@@ -641,7 +647,7 @@ body.has-tabbar .page { padding-bottom: calc(96px + var(--safe-bottom)); }
 }
 
 /* ---------- Modal ---------- */
-.modal-backdrop { position: fixed; inset: 0; background: rgb(30 28 25 / .35); display: grid; place-items: center; padding: 16px; z-index: 50; }
+.modal-backdrop { position: fixed; inset: 0; background: rgb(30 28 25 / .35); display: grid; place-items: center; padding: max(16px, calc(var(--top-clear) + 8px)) 16px 16px; z-index: 50; }
 .modal { width: min(420px, 100%); background: var(--tile); border: 1px solid var(--line); border-radius: var(--radius-lg); corner-shape: var(--corner); padding: 20px; }
 .modal h2 { margin: 0 0 6px; font-family: var(--serif); font-weight: 500; font-size: var(--fs-2xl); }
 .modal p { margin: 0 0 16px; color: var(--text-2); }
@@ -873,7 +879,7 @@ details.ex-progress[open] { padding-bottom: 4px; }
   .h-ins.cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }   /* erst ab iPad quer: in der halben Breite sonst zu eng */
 }
 @media (min-width: 1180px) {
-  .page.page-wide { padding: calc(var(--safe-top) + 26px) 36px calc(84px + var(--safe-bottom)); }
+  .page.page-wide { padding: calc(var(--top-clear) + 26px) 36px calc(84px + var(--safe-bottom)); }
   .h-grid { gap: 16px; }
   .h-col { gap: 16px; }
   .h-metrics { gap: 14px; }
@@ -1004,9 +1010,9 @@ details.ex-progress[open] { padding-bottom: 4px; }
 .u-sheet [hidden] { display: none !important; }
 .u-btn.is-done { color: var(--good); border-color: var(--good); }
 .u-backdrop { align-items: end; padding: 0; touch-action: manipulation; }   /* kein Doppeltipp-Zoom beim schnellen Antippen (iOS) */
-.u-sheet { width: min(560px, 100%); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; border-radius: var(--radius-lg) var(--radius-lg) 0 0; corner-shape: var(--corner);
+.u-sheet { width: min(560px, 100%); max-height: calc(100dvh - var(--top-clear) - 12px); overflow-y: auto; overscroll-behavior: contain; border-radius: var(--radius-lg) var(--radius-lg) 0 0; corner-shape: var(--corner);
   padding: 16px 18px calc(16px + var(--safe-bottom, 0px)); display: grid; gap: 14px; }
-@media (min-width: 768px) { .u-backdrop { align-items: center; padding: 16px; } .u-sheet { border-radius: var(--radius-lg); corner-shape: var(--corner); } }
+@media (min-width: 768px) { .u-backdrop { align-items: center; padding: calc(var(--top-clear) + 8px) 16px 16px; } .u-sheet { border-radius: var(--radius-lg); corner-shape: var(--corner); } }
 .u-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .u-head h2 { margin: 2px 0 0; }
 .u-field { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
@@ -1222,7 +1228,7 @@ button.ar-old-row { width: 100%; background: transparent; border-left: 0; border
 .ar-note { display: grid; gap: 2px; width: 100%; text-align: left; padding: 10px 14px; margin-bottom: 8px; font: inherit; color: inherit; cursor: pointer; }
 .ar-units { padding: 6px 14px; }
 .ar-unit .m, .ar-old-row .m { white-space: nowrap; }
-.ar-modal { display: grid; gap: 12px; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.ar-modal { display: grid; gap: 12px; max-height: calc(100dvh - var(--top-clear) - 40px); overflow-y: auto; }
 .ar-modal p { margin: 0; }
 .ar-modal [hidden] { display: none !important; }
 .ar-lab { display: grid; gap: 5px; font-size: var(--fs-md); color: var(--text-2); min-width: 0; }
@@ -1512,14 +1518,14 @@ button.ar-old-row { width: 100%; background: transparent; border-left: 0; border
    Ebenen & Legende als Fenster unten (Knopf „Ebenen“), keine Navigationsleiste. */
 body.is-rk-full { overflow: hidden; }
 body.is-rk-full .rk-page { padding: 0; max-width: none; }
-.rk-page .topbar { position: fixed; top: calc(var(--safe-top) + 10px); left: calc(env(safe-area-inset-left, 0px) + 10px); z-index: 700; margin: 0; min-height: 0; }
+.rk-page .topbar { position: fixed; top: calc(var(--top-clear) + 10px); left: calc(env(safe-area-inset-left, 0px) + 10px); z-index: 700; margin: 0; min-height: 0; }
 .rk-page .topbar .topbar-title, .rk-page .topbar .icon-spacer { display: none; }
 .rk-page .topbar .icon-btn { border-color: #1e1c19; background: #fff; color: #1e1c19; }
 .rk-wrap { position: fixed; inset: 0; margin: 0; }
 .rk-map { height: 100%; min-height: 0; border: 0; border-radius: 0; }
-.rk-ctl { top: calc(var(--safe-top) + 10px); right: calc(env(safe-area-inset-right, 0px) + 10px); }
+.rk-ctl { top: calc(var(--top-clear) + 10px); right: calc(env(safe-area-inset-right, 0px) + 10px); }
 .rk-info-btn { pointer-events: auto; background: var(--tile); }
-.rk-page .leaflet-top.leaflet-left { top: calc(var(--safe-top) + 58px); }
+.rk-page .leaflet-top.leaflet-left { top: calc(var(--top-clear) + 58px); }
 .rk-page .leaflet-bottom { bottom: var(--safe-bottom); }
 .rk-panel { bottom: calc(10px + var(--safe-bottom)); }
 .rk-info { position: absolute; left: 10px; right: 10px; bottom: calc(10px + var(--safe-bottom)); z-index: 650; max-height: 60%; overflow: auto; overscroll-behavior: contain; }
