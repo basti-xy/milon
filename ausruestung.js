@@ -171,14 +171,14 @@ function arSubText(it, s) {
   return parts.join(' · ');
 }
 
-/* ---------- Zeile in „Mehr“ (bis v103 Training-Tab) ---------- */
+/* ---------- Kachel in „Mehr“ (bis v103 Training-Tab) ---------- */
 function arTileHtml() {
   const cat = arCat();
   if (!cat?.items?.length) return '';
   const units = arUnits();
   const warn = cat.items.filter((x) => !x.retired).flatMap((it) => arWarnings(it, units).map((w) => `${it.name} – ${w}`));
-  return trLinkRow('#/ausruestung', 'Ausrüstung', 'Räder, Schuhe, Rolle – km und Komponenten',
-    warn.length ? `${warn[0]}${warn.length > 1 ? ` (+${warn.length - 1})` : ''}` : '');
+  return mehrTile('#/ausruestung', 'bike', 'Ausrüstung', 'Räder, Schuhe, Rolle',
+    { warn: warn.length ? `${warn[0]}${warn.length > 1 ? ` (+${warn.length - 1})` : ''}` : '' });
 }
 
 /* ---------- Seiten ---------- */

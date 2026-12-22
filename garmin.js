@@ -29,7 +29,7 @@ function garminSets() {
 }
 /** Kachel in Training. */
 function garminTileHtml() {
-  return trLinkRow('#/garmin', 'Schwimm-Sets auf die Uhr', 'per Lesezeichen auf connect.garmin.com');
+  return mehrTile('#/garmin', 'watch', 'Schwimm-Sets auf die Uhr', 'über Garmin Connect', { cls: 'c-swim' });
 }
 /** Link aus dem aufgeklappten Schwimm-Set in Heute. */
 function garminLinkHtml() { return '<a class="small" href="#/garmin">Auf die Garmin-Uhr ›</a>'; }

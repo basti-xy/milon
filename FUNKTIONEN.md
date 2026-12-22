@@ -95,6 +95,8 @@ Bei jedem größeren Umbau vorher durchgehen und am Ende abhaken. Stand: v35 (Gy
 - [ ] ◐ Am iPhone/iPad prüfen: Uhrzeit/Tag verschieben und Kleidung aus dem Fenster, Silbentrennung in Safari am iPad hochkant
 - [ ] ◐ Am iPhone/iPad prüfen: Zurück aus Routine/Gym-Erfassen/Kleidung/Ausrüstung/Radkarte, Kleidung/Ausrüstung/Radkarte in Mehr (lokal ohne Sync nicht sichtbar)
 
+- [x] ✓ Mehr als Kacheln mit Symbol (v113, Wunsch des Nutzers 22.12.2026): 2 nebeneinander am iPhone, 4 am iPad, Einstellungen doppelt breit; Hinweise der Ausrüstung bleiben rot in der Kachel
+
 ## Wochen (Fortschritt)
 - [x] ✓ Wochen-Grafik wie Strava (v107, Wunsch des Nutzers 21.12.2026, Entscheidungen: eigener Reiter in Fortschritt, eine Sportart, km und Zeit, 12 Wochen + länger): Umschalter Laufen/Rad/Schwimmen, Kilometer/Stunden, 12 Wochen / 6 Monate / 1 Jahr; oben Wert der gewählten Woche (Standard laufende) mit km bzw. Zeit und Einheiten; Linie mit Punkten, laufende Woche gestrichelt; Punkt antippen = Woche mit Tageswerten und „Woche im Plan“; Ø Woche und beste Woche aus fertigen Wochen, Summe über den Zeitraum (390 und 1376 px angesehen)
 

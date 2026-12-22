@@ -1376,5 +1376,5 @@ function rkUAnders() {
 
 function rkTileHtml() {
   if (!GHSync.getConfig()) return '';
-  return trLinkRow('#/radkarte', 'Radkarte', 'Straßen fürs Rennrad, Heatmap, Notizen');
+  return mehrTile('#/radkarte', 'map', 'Radkarte', 'Straßen, Heatmap, Notizen');
 }

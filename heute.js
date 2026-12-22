@@ -924,10 +924,16 @@ function kdChartSvg(m, vs, lo, hi, avg) {
 /* =========================================================================
    Training: gemeinsamer Kalender, beide Streaks, Gym und Dehnen untereinander
    ========================================================================= */
-/** Eine Zeile einer Link-Liste (v81 im Training-Tab, seit v104 in Mehr und Plan). */
+/** Eine Zeile einer Link-Liste (v81 im Training-Tab, v104–v112 in Mehr; dort jetzt mehrTile). */
 function trLinkRow(href, title, sub, warn = '') {
   return `<a class="tr-link" href="${href}"><div class="tr-link-main"><div class="tr-link-t">${esc(title)}</div>
     ${sub ? `<div class="tr-link-s">${esc(sub)}</div>` : ''}${warn ? `<div class="tr-link-s bad">${esc(warn)}</div>` : ''}</div>${ICONS.chevron}</a>`;
+}
+/** Kachel mit Symbol im Tab „Mehr“ (v113). `icon` = Schlüssel in ICONS, `cls` = Farbe des Symbols (c-gym …) bzw. is-wide. */
+function mehrTile(href, icon, title, sub, { cls = '', warn = '' } = {}) {
+  return `<a class="tile mehr-tile ${cls}" href="${href}"><span class="mehr-ico">${ICONS[icon]}</span>
+    <span class="mehr-main"><span class="tr-link-t">${esc(title)}</span>
+    ${sub ? `<span class="tr-link-s">${esc(sub)}</span>` : ''}${warn ? `<span class="tr-link-s bad">${esc(warn)}</span>` : ''}</span></a>`;
 }
 /** Streak-Kacheln (bis v103 oben im Training-Tab, seit v104 auf den Seiten Gym und Dehnen). */
 function dehnStreakTile(s) {
@@ -948,12 +954,13 @@ function gymStreakTile(gst) {
 }
 
 /** Tab „Mehr“ (#/mehr, v104, ersetzt den Training-Tab): Gym und Dehnen (kein eigener Tab, Entscheidung des Nutzers 20.12.2026),
- *  Werkzeuge (Kleidung, Ausrüstung, Radkarte, Garmin-Sets) und Einstellungen. Statistik liegt jetzt unter Fortschritt. */
+ *  Werkzeuge (Kleidung, Ausrüstung, Radkarte, Garmin-Sets) und Einstellungen. Statistik liegt jetzt unter Fortschritt.
+ *  Seit v113 Kacheln mit Symbol, mehrere nebeneinander (Wunsch des Nutzers 22.12.2026). */
 function renderMehr() {
   const now = new Date();
   const s = computeStreak(getHistory(), now);
   const hasGym = typeof gymPlans === 'function' && gymPlans();
-  let gymSub = 'Wochenziel, Splits, Übungen, letzte Einheiten';
+  let gymSub = 'Wochenziel, Splits, Übungen';
   if (hasGym) {
     const gst = computeGymStreak(getGymSessions(), now, weeklyTarget());
     const wc = weekCounts(dayKey(weekStart(now)));
@@ -966,11 +973,12 @@ function renderMehr() {
     typeof garminTileHtml === 'function' ? garminTileHtml() : ''].join('');
   app.innerHTML = `<div class="page page-mid page-mehr">
     ${pageHead({ title: 'Mehr', now })}
-    <h2 class="section-title">Kraft und Beweglichkeit</h2>
-    <section class="tile tr-links">${trLinkRow('#/gym', 'Gym', gymSub)}${trLinkRow('#/dehnen', 'Dehnen', dehnSub)}</section>
-    ${tools ? `<h2 class="section-title">Werkzeuge</h2><section class="tile tr-links">${tools}</section>` : ''}
-    <h2 class="section-title">App</h2>
-    <section class="tile tr-links">${trLinkRow('#/settings', 'Einstellungen', 'Synchronisierung, Mitteilungen, Töne, Darstellung, Backup')}</section>
+    <nav class="mehr-grid" aria-label="Mehr">
+      ${mehrTile('#/gym', 'tabGym', 'Gym', gymSub, { cls: 'c-gym' })}
+      ${mehrTile('#/dehnen', 'tabStretch', 'Dehnen', dehnSub, { cls: 'c-stretch' })}
+      ${tools}
+      ${mehrTile('#/settings', 'settings', 'Einstellungen', 'Abgleich, Mitteilungen, Töne, Darstellung, Backup', { cls: 'is-wide' })}
+    </nav>
   </div>`;
 }
 
