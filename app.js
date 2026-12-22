@@ -166,6 +166,10 @@ const ICONS = {
   tabGym: svg('<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>'),
   tabStretch: svg('<circle cx="12" cy="4.5" r="1.8"/><path d="M4.5 9.5l7.5 2 7.5-2M12 11.5v3.5l-4 5.5M12 15l4 5.5"/>'),
   tabValues: svg('<path d="M3.5 3.5v17h17"/><path d="M7.5 15l4-4.5 3 3 5.5-6.5"/>'),
+  shirt: svg('<path d="M8.5 3.5L3 6.5l2 5 2.5-1V20.5h9V10.5l2.5 1 2-5-5.5-3a3.5 3.5 0 0 1-7 0z"/>'),
+  bike: svg('<circle cx="5.8" cy="16" r="3.8"/><circle cx="18.2" cy="16" r="3.8"/><path d="M5.8 16l3.7-7h6.3l2.4 7M9.5 9l2.7 7 3.6-7M5.8 16h6.4M8 6.5h3M9.5 9l-.7-2.5M15.8 9l-.8-3h2.7"/>'),
+  map: svg('<path d="M3.5 6.5l5.5-2.5 6 2.5 5.5-2.5v13.5L15 20l-6-2.5L3.5 20zM9 4v13.5M15 6.5V20"/>'),
+  watch: svg('<rect x="5.5" y="6" width="13" height="12" rx="3.5"/><path d="M8.5 6l.6-3.5h5.8l.6 3.5M8.5 18l.6 3.5h5.8l.6-3.5M8.3 10.8c1.2-1.1 2.4-1.1 3.7 0s2.5 1.1 3.7 0M8.3 14c1.2-1.1 2.4-1.1 3.7 0s2.5 1.1 3.7 0"/>'),
   soundOn: svg('<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
   soundOff: svg('<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
 };
