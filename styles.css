@@ -1550,3 +1550,35 @@ body.is-rk-full .rk-page { padding: 0; max-width: none; }
 @media (min-width: 768px) { .rk-info { right: auto; width: min(440px, calc(100% - 20px)); } }
 .rk-info { background: var(--tile); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); corner-shape: var(--corner); padding: 12px 14px; }
 .rk-info .rk-legend { border: 0; padding: 0; background: none; border-radius: 0; }
+
+/* ---------- v114: Fortschritt → Kraft (kraft.js) ---------- */
+.kf-svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; cursor: pointer; }
+.kf-svg text { font-family: var(--mono); font-size: var(--fs-2xs); fill: var(--text-2); }
+.kf-svg .kf-name { font-family: var(--sans); font-size: var(--fs-sm); fill: var(--ink); }
+.kf-grid { stroke: var(--hair); stroke-width: 1; }
+.kf-base { stroke: var(--line); stroke-width: 1; }
+.kf-ev { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 2 3; }
+.kf-line { fill: none; stroke: var(--sport-strength); stroke-width: 1.8; stroke-linejoin: round; }
+.kf-line.is-var { stroke: var(--text-3); }
+.kf-pt { fill: var(--sport-strength); }
+.kf-pt.is-var { fill: var(--tile); stroke: var(--text-3); stroke-width: 1.4; }
+.kf-sel { fill: none; stroke: var(--ink); stroke-width: 1.6; }
+.kf-col { fill: var(--fill); }
+.kf-gap { fill: var(--band); }
+.kf-svg [hidden] { display: none; }
+.kf-soft { opacity: .45; }
+.kf-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--sport-strength); flex: none; }
+.kf-key.is-var { background: none; border: 1.5px solid var(--text-3); }
+.kf-select { width: 100%; max-width: 420px; min-height: 44px; padding: 0 12px; font: inherit; font-size: 16px; color: var(--ink); background: var(--fill); border: 1px solid var(--line); border-radius: var(--radius-sm); corner-shape: var(--corner); }
+.page-kraft .kd-stats strong, #kf-ex-curve .kd-stats strong { white-space: nowrap; }
+.kf-note { margin: 8px 2px; }
+.kf-h3 { margin: 20px 0 2px; font-size: var(--fs-base); font-weight: 600; }
+.kf-legs { list-style: none; margin: 6px 0; padding: 0; }
+.kf-leg { padding: 10px 0; border-top: 1px solid var(--hair); }
+.kf-next { display: flex; gap: 8px; margin-top: 8px; }
+.kf-next .sdot { flex: none; }
+.kf-next b { font-weight: 600; }
+.kf-table { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
+.kf-table th { padding: 6px 8px 6px 0; text-align: left; font-weight: 400; font-size: var(--fs-xs); color: var(--text-2); vertical-align: bottom; }
+.kf-table td { padding: 8px 8px 8px 0; border-top: 1px solid var(--hair); vertical-align: top; font-variant-numeric: tabular-nums; }
+.kf-table td .muted { display: block; }

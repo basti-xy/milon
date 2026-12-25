@@ -33,7 +33,8 @@ async function loadHealth() {
     } catch { /* offline oder Datei fehlt – letzter Stand bleibt */ }
   }
   if (typeof loadStats === 'function' && await loadStats()) changed = true;   // statistik.js (health/stats.json)
-  if (changed && ['home', 'koerper', 'plan', 'belastung', 'werte', 'statistik', 'wochen', 'mehr'].includes(currentRoute().name)) rerenderCurrent();
+  if (typeof loadKraft === 'function' && await loadKraft()) changed = true;   // kraft.js (health/kraft.json)
+  if (changed && ['home', 'koerper', 'plan', 'belastung', 'werte', 'statistik', 'wochen', 'kraft', 'mehr'].includes(currentRoute().name)) rerenderCurrent();
   autoRefreshFirstOpen();
 }
 
