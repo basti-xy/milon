@@ -1055,7 +1055,6 @@ function renderGymExercise(exId) {
   if (!ex) { redirect('#/gym'); return; }
   const st = exerciseStats(exId);
   const hint = progressionHint(ex, st);
-  const valueLabel = ex.bodyweight || !(st?.tops.some((t) => Number(t.top?.kg) > 0)) ? (exUnit(ex) === 's' ? 'Sekunden' : 'Wiederholungen') : 'kg im schwersten Satz';
   app.innerHTML = `<div class="page">
     ${topbar({ backHref: '#/gym', title: '' })}
     <h1 class="ov-title">${esc(ex.name)}</h1>
@@ -1066,8 +1065,8 @@ function renderGymExercise(exId) {
         <div><span class="muted small">Zuletzt (${esc(fmtDate(st.last.date))})</span><strong>${esc(st.last.sets.map((s) => fmtSet(s, ex)).join(', '))}</strong></div>
         <div><span class="muted small">Bestwert (${esc(fmtDate(st.bestDate))})</span><strong>${esc(fmtSet(st.best, ex))}</strong></div>
       </div>
-      ${st.tops.length > 1 ? `<div class="ex-chart">${sparkline(st.tops.slice(-24).map((t) => topValue(t.top, ex)), { w: 320, h: 90, cls: 'spark big' })}<div class="small muted">${esc(valueLabel)}, letzte ${Math.min(24, st.tops.length)} Einheiten</div></div>` : ''}
     </section>
+    ${kfPoints(exId).pts.length > 1 ? `<section class="card"><h2 class="card-title">Kraftverlauf</h2><div id="kf-ex-curve" data-ex="${esc(exId)}"></div></section>` : ''}
     <section class="card">
       <h2 class="card-title">Verlauf</h2>
       <ul class="hist-list">${[...st.hist].reverse().slice(0, 30).map((h) => `<li>
@@ -1081,4 +1080,6 @@ function renderGymExercise(exId) {
       ${ex.why ? `<p class="small muted">${esc(ex.why)}</p>` : ''}
     </section>` : ''}
   </div>`;
+  const box = document.getElementById('kf-ex-curve');
+  if (box) kfDrawCurve(box, exId); // kraft.js
 }

@@ -100,6 +100,11 @@ Bei jedem größeren Umbau vorher durchgehen und am Ende abhaken. Stand: v35 (Gy
 ## Wochen (Fortschritt)
 - [x] ✓ Wochen-Grafik wie Strava (v107, Wunsch des Nutzers 21.12.2026, Entscheidungen: eigener Reiter in Fortschritt, eine Sportart, km und Zeit, 12 Wochen + länger): Umschalter Laufen/Rad/Schwimmen, Kilometer/Stunden, 12 Wochen / 6 Monate / 1 Jahr; oben Wert der gewählten Woche (Standard laufende) mit km bzw. Zeit und Einheiten; Linie mit Punkten, laufende Woche gestrichelt; Punkt antippen = Woche mit Tageswerten und „Woche im Plan“; Ø Woche und beste Woche aus fertigen Wochen, Summe über den Zeitraum (390 und 1376 px angesehen)
 
+## Kraft (Fortschritt)
+- [x] ✓ Kraftverlauf je Übung (v114, Wunsch des Nutzers 25.12.2026): früher und Milon in einer Kurve, abweichende Varianten grau und ohne Bestwert, Kurve antippen = Datum und Sätze, „Alle Werte“; dieselbe Kurve auf der Übungsseite
+- [x] ✓ Sätze pro Muskelgruppe je Woche (10 Wochen) und je Monat, Lücken grau; Beinvolumen neben Rad-/Lauf-TSS und Einheiten an den 2 Tagen nach dem Beintag; Einheiten pro Monat mit Ereignissen; erster Plan gegen Bestwert
+- [ ] ◐ Am iPhone/iPad prüfen: Antippen und Ziehen auf den Kurven, Drehen des iPads
+
 ## Werte
 - [x] ✓ Gruppen, Verlauf als Linie, PR-Verbesserung, Trendpfeile (iPad 2 Spalten)
 - [x] ✓ Garmin-Übungen (v83, Wunsch des Nutzers 10.12.2026): Hinweis auf #/garmin – Drill nur für Beine, einarmig, Tauchen, Sculling, Stilwechsel mitten auf der Bahn; Abschlag/Faust als Kraul (Regeln in app-daten `training/garmin_workout.py`)

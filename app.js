@@ -1118,7 +1118,7 @@ const MAIN_TABS = [
   { id: 'fortschritt', href: '#/fortschritt', label: 'Fortschritt' },
   { id: 'mehr', href: '#/mehr', label: 'Mehr' },
 ];
-const FS_TABS = [['wochen', 'Wochen'], ['belastung', 'Belastung'], ['koerper', 'Körper'], ['statistik', 'Statistik'], ['werte', 'Werte'], ['abend', 'Abend']];
+const FS_TABS = [['wochen', 'Wochen'], ['belastung', 'Belastung'], ['koerper', 'Körper'], ['kraft', 'Kraft'], ['statistik', 'Statistik'], ['werte', 'Werte'], ['abend', 'Abend']];
 const FS_KEY = 'milon.fortschritt.tab.v1'; // zuletzt gewählter Unterreiter
 /** Zu welchem Haupt-Tab gehört die Seite? null = Unterseite ohne Leiste (z. B. #/gym/log/…, #/koerper/hrv). */
 function tabOf(name, arg = '') {
@@ -1220,6 +1220,9 @@ function route({ keepScroll = false } = {}) {
       return;
     case 'statistik':
       renderStatistik(); // statistik.js
+      return;
+    case 'kraft':
+      renderKraft(); // kraft.js (v114: Kraftverlauf, Muskelgruppen, Beine und Ausdauer, Langzeit)
       return;
     case 'wochen':
       renderWochen(); // statistik.js (v107: km/Stunden je Woche wie Strava)
@@ -2072,6 +2075,7 @@ app.addEventListener('click', async (e) => {
   if (act.startsWith('h-')) { handleHeuteAction(act, el); return; } // heute.js
   if (act.startsWith('push-')) { handlePushAction(act); return; } // push.js
   if (act.startsWith('st-')) { handleStatsAction(act, el); return; } // statistik.js
+  if (act.startsWith('kf-')) { handleKraftAction(act, el); return; } // kraft.js
   if (act.startsWith('u-')) { handleUnitAction(act, el); return; } // einheit.js
   if (act.startsWith('ab-')) { handleAbendAction(act, el); return; } // abend.js
   if (act.startsWith('ar-')) { handleArAction(act, el); return; } // ausruestung.js
