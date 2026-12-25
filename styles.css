@@ -1582,3 +1582,30 @@ body.is-rk-full .rk-page { padding: 0; max-width: none; }
 .kf-table th { padding: 6px 8px 6px 0; text-align: left; font-weight: 400; font-size: var(--fs-xs); color: var(--text-2); vertical-align: bottom; }
 .kf-table td { padding: 8px 8px 8px 0; border-top: 1px solid var(--hair); vertical-align: top; font-variant-numeric: tabular-nums; }
 .kf-table td .muted { display: block; }
+
+/* ---------- v116: Fortschritt → Effizienz und Energie (effizienz.js) ---------- */
+.page-eff { --c-kh: var(--sport-race); --c-fett: var(--sport-stretch); }
+.page-eff.s-bike { --c: var(--sport-bike); }
+.page-eff.s-run { --c: var(--sport-run); }
+.ef-nav { display: flex; align-items: center; gap: 10px; }
+.ef-nav .icon-btn:disabled { opacity: .35; }
+.ef-pt { fill: var(--c); }
+.ef-trend { stroke: var(--c); stroke-width: 1.4; stroke-dasharray: 5 4; }
+.ef-kh { fill: var(--c-kh); }
+.ef-fett { fill: var(--c-fett); }
+.ef-line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.ef-line.is-kh { stroke: var(--c-kh); }
+.ef-line.is-fett { stroke: var(--c-fett); }
+.ef-band { fill: var(--c-kh); opacity: .18; }
+.ef-cur { stroke: var(--ink); stroke-width: 1; }
+.ef-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.ef-key.is-kh { background: var(--c-kh); }
+.ef-key.is-fett { background: var(--c-fett); }
+.page-eff .kd-stats { align-items: start; }
+.page-eff .kd-stats .k { display: flex; align-items: center; gap: 5px; }
+.page-eff .kd-stats strong { white-space: nowrap; }
+.page-eff .kd-stats strong small { font-family: var(--sans); font-weight: 400; font-size: var(--fs-xs); color: var(--text-2); }
+.page-eff .tile { margin: 0 0 12px; }
+.page-eff .st-ctrl { flex-direction: row; align-items: center; }
+.page-eff .kd-stats .k { letter-spacing: .04em; }
+@media (min-width: 768px) { .ef-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; } }

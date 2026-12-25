@@ -106,6 +106,11 @@ Bei jedem größeren Umbau vorher durchgehen und am Ende abhaken. Stand: v35 (Gy
 - [x] ✓ Sätze pro Muskelgruppe je Woche (10 Wochen) und je Monat, Lücken grau; Beinvolumen neben Rad-/Lauf-TSS und Einheiten an den 2 Tagen nach dem Beintag; Einheiten pro Monat mit Ereignissen; erster Plan gegen Bestwert
 - [ ] ◐ Am iPhone/iPad prüfen: Antippen und Ziehen auf den Kurven, Drehen des iPads
 
+## Effizienz und Energie (Fortschritt)
+- [x] ✓ Effizienz (v116, Wunsch des Nutzers 25.12.2026): Rad Watt pro Schlag, Laufen Tempo bei 150 bpm, Vergleich zweite gegen erste Hälfte des Zeitraums, Verlauf mit Trendlinie, Werte je Pulsbereich (ältere blasser), Punkt antippen = Einheit; Monat / 3 Monate / Jahr / Alles mit Blättern; „Nur lockere“ (Standard) oder Alle; Rolle oder Draußen (Standard: wo im Zeitraum mehr gefahren wurde)
+- [x] ✓ Energie (v116): geschätzte kcal, Kohlenhydrate (mit Spanne) und Fett, Balken pro Woche bzw. Monat, Verbrauchskurven Rad und Laufen mit FatMax; Hinweis auf Schätzung, Quellen im Aufklapper (390, 820 und 1376 px angesehen)
+- [ ] ◐ Am iPhone/iPad prüfen: Antippen und Ziehen auf den Kurven
+
 ## Werte
 - [x] ✓ Gruppen, Verlauf als Linie, PR-Verbesserung, Trendpfeile (iPad 2 Spalten)
 - [x] ✓ Garmin-Übungen (v83, Wunsch des Nutzers 10.12.2026): Hinweis auf #/garmin – Drill nur für Beine, einarmig, Tauchen, Sculling, Stilwechsel mitten auf der Bahn; Abschlag/Faust als Kraul (Regeln in app-daten `training/garmin_workout.py`)
