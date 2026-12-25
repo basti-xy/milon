@@ -462,10 +462,10 @@ function todoHtml(d, s, a, now) {
     .sort((a, b) => a.t.localeCompare(b.t) || a.i - b.i).map((x) => x.it);   // v81: nach Uhrzeit
   for (const it of todayPlan) {
     if (!it.done && it.min) openMin += it.min;
-    const title = `${SPORT_NAME[it.sport] || 'Einheit'} · ${it.title}`;
     const time = typeof planTimeOf === 'function' ? planTimeOf(it.uid, tKey, it.time, it.plc_date) : (it.time !== '00:00' ? it.time : '');
-    const ubtn = typeof unitBtnHtml === 'function' && (it.uid || it.activity_id)
-      ? unitBtnHtml({ date: tKey, sport: it.sport, title: it.title, planUid: it.uid || null, activityId: it.activity_id || null, start: time || null, min: it.min || null, ...(it.race_sport ? { raceSport: it.race_sport } : {}) }) : '';
+    const u = { date: tKey, sport: it.sport, title: it.title, planUid: it.uid || null, activityId: it.activity_id || null, start: time || null, min: it.min || null, ...(it.race_sport ? { raceSport: it.race_sport } : {}) };
+    const title = `${SPORT_NAME[it.sport] || 'Einheit'} · ${typeof unitName === 'function' ? unitName(u) : it.title}`;   // v115: eigener Name aus Milon zuerst
+    const ubtn = typeof unitBtnHtml === 'function' && (it.uid || it.activity_id) ? unitBtnHtml(u) : '';
     const tbtn = !it.done && typeof planTimeBtnHtml === 'function' ? planTimeBtnHtml(it, tKey) : '';
     rows.push(`<div class="h-row ${it.done ? 'is-done' : ''}">
       <span class="sdot s-${esc(it.sport)}" aria-hidden="true"></span>
@@ -557,12 +557,14 @@ function unitsWeekBuild(d, now, offset = hUnitsWeek) {
           { sport: p.sport, title: p.title, status: 'missed', time: p.time || '', min: p.min });   // verpasst: auf einen anderen Tag schieben (v66)
         else {
           const time = typeof planTimeOf === 'function' ? planTimeOf(p.uid, day.date, p.time, p.plc_date) : p.time;
+          const u = { date: day.date, sport: p.sport, title: p.title, planUid: p.uid, start: time || null, min: p.min || null };
+          const name = typeof unitName === 'function' ? unitName(u) : p.title;   // v115: eigener Name wie in „Steht heute an“
           const btns = [typeof planTimeBtnHtml === 'function' ? planTimeBtnHtml(p, day.date) : '',
             typeof klPlanLinkHtml === 'function' ? klPlanLinkHtml({ ...p, date: day.date }) : '',
-            day.date === tKey && p.uid ? unitBtnHtml({ date: day.date, sport: p.sport, title: p.title, planUid: p.uid, start: time || null, min: p.min || null }) : ''].join('');
-          addUp(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${p.title}`, [p.min ? `${fmtHM(p.min / 60)} h` : '', p.swim_set ? 'dein Set · aufklappen' : (p.vorgabe ? 'Vorgaben · aufklappen' : 'geplant')].filter(Boolean).join(' · '),
+            day.date === tKey && p.uid ? unitBtnHtml(u) : ''].join('');
+          addUp(day.date, row(p.sport, `${SPORT_NAME[p.sport]} · ${name}`, [p.min ? `${fmtHM(p.min / 60)} h` : '', p.swim_set ? 'dein Set · aufklappen' : (p.vorgabe ? 'Vorgaben · aufklappen' : 'geplant')].filter(Boolean).join(' · '),
             `<div class="h-row-btns">${btns}</div>`, 'is-planned', '', p.swim_set ? swimSetHtml(p.swim_set) : vorgabeHtml(p.vorgabe)), time,
-            { sport: p.sport, title: p.title, min: p.min });
+            { sport: p.sport, title: name, min: p.min });
         }
       }
     }

@@ -45,6 +45,7 @@ Bei jedem größeren Umbau vorher durchgehen und am Ende abhaken. Stand: v35 (Gy
 - [x] ✓ Kopf mit KW · Planwoche · Phase, Datum, „Daten von …“ (iPad)
 - [x] ✓ Einschätzung (Ampel), Letzte Woche mit ✓ / ✗ / →, Link Ganze Auswertung
 - [x] ✓ Steht heute an: Plan-Einheiten (Details aufklappbar), Gym an den Gym-Tagen, Dehnen – direkt startbar
+- [x] ✓ Eigener Name in „Steht heute an“ (v115, Wunsch des Nutzers 25.12.2026): in „Einheit erfassen“ geänderter Name erscheint sofort auch dort und bei der noch offenen Einheit im Tab Plan, statt des Namens aus dem Plan
 - [x] ◐ Startseite (v56): iPad zwei unabhängige Spalten – links Einschätzung, Steht heute an, Belastung, Wettkämpfe; rechts Diese Woche, Körper-Kacheln (2 nebeneinander), Gym & Dehnen; iPhone: Einschätzung → Steht heute an → Diese Woche → Körper → Belastung → Wettkämpfe
 - [x] ◐ Alle Einheiten der Woche (v56: Antippen der Karte „Diese Woche“ → Seite `#/woche`): oben „Noch geplant“ (offene Plan-Einheiten ab heute mit Uhrzeit, Ring-Punkt, Link „Kleidung“), darunter „Erledigt“: Schwimmen/Rad/Laufen mit Erfassen/✓ Erfasst, Gym (Ändern/Ansehen), Dehnen, nicht gemachte Plan-Einheiten grau; ‹ › ältere Wochen (weekly.json), aufklappbar
 - [x] ◐ Kleidung (v43): Abschnitt im Fenster „Einheit erfassen“ bei Rad/Laufen draußen – Wetter, Intensität und Dauer vorbelegt (Open-Meteo, Pulszonen, Garmin-Dauer), Stufen editierbar, Kleidung je Kategorie als Chips mit Autovervollständigung, Bewertung je Körperbereich, Notiz; Kleidungs-Temperatur und Stufe live
