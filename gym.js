@@ -552,6 +552,12 @@ function draftSetTimes(d = gymDraft) {
   }
   return out.sort((a, b) => a.at - b.at);
 }
+/** Ø Pause in Sekunden (von Haken zu Haken, also inkl. Satz) aus sortierten Zeitstempeln in ms; null ohne Pause.
+    Unter 5 s (mehrere Haken auf einmal) und ab 15 min zählt nicht. Leiste beim Erfassen und Abschluss-Seite rechnen gleich. */
+function avgRestSec(times) {
+  const gaps = times.slice(1).map((t, i) => (t - times[i]) / 1000).filter((g) => g > 5 && g < 900);
+  return gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : null;
+}
 const fmtElapsed = (sec) => `${Math.floor(sec / 60)}:${pad2(Math.floor(sec % 60))}`; // abgerundet (fmtClock in app.js rundet auf)
 
 /**
@@ -584,12 +590,13 @@ function setsLeft() {
   return { total, left: total - done };
 }
 
-/* Leiste unten: offene Sätze, Zeit seit dem letzten Satz, Restpause. Das Gerüst steht fest,
+/* Leiste unten: offene Sätze, Ø Pause der Einheit, Zeit seit dem letzten Satz, Restpause. Das Gerüst steht fest,
    updateRestBar() füllt es bei jedem Bildaufbau – so läuft der Balken flüssig statt im Sekundentakt. */
 function restBarHtml() {
   const { total, left } = setsLeft();
+  const avg = avgRestSec(draftSetTimes().map((t) => t.at)); // ändert sich nur mit einem Haken, dann wird neu gezeichnet
   return `<div class="gl-rest" id="gl-rest">
-    <div class="gl-rest-sets">${left ? `Noch <strong>${left}</strong> von ${total} Sätzen` : 'Alle Sätze geschafft'}</div>
+    <div class="gl-rest-sets"><span>${left ? `Noch <strong>${left}</strong> von ${total} Sätzen` : 'Alle Sätze geschafft'}</span><span>Ø Pause <strong>${avg ? fmtElapsed(avg) : '–'}</strong></span></div>
     <div class="gl-rest-row"><span><span id="gl-rest-label"></span><strong id="gl-rest-since"></strong></span><span class="gl-rest-plan" id="gl-rest-plan"></span></div>
     <i class="gl-rest-bar" id="gl-rest-bar"></i>
   </div>`;
@@ -629,7 +636,9 @@ function drawGymLog() {
   }
   const hiddenCount = sp.exercises.filter((ex) => COLLAPSED_BLOCKS.includes(ex.block)).length;
   gymFocusId = d.sessionId ? null : focusExercise(groups); // beim Bearbeiten alter Einheiten kein Fokus
-  app.innerHTML = `<div class="page page-gymlog">
+  // Nur .gl-scroll scrollt, die Leiste steht darunter fest im Layout. Mit position: fixed auf der scrollenden Seite
+  // verrutschte sie auf iOS, nachdem die Tastatur offen war (WebKit-Fehler, visualViewport bleibt versetzt).
+  app.innerHTML = `<div class="gl-screen"><div class="gl-scroll"><div class="page page-gymlog">
     ${topbar({ backHref: '#/gym', title: esc(d.sessionId ? 'Einheit bearbeiten' : 'Einheit erfassen'), right: themeBtnHtml() })}
     <h1 class="ov-title">${esc(sp.name)}</h1>
     <div class="gl-meta">
@@ -646,6 +655,7 @@ function drawGymLog() {
     <button class="btn btn-ghost gl-more" data-act="gym-add-ex">+ Übung hinzufügen</button>
     <label class="gl-note">Notiz<textarea data-gym-field="note" rows="2" placeholder="z. B. wie es lief, Technik, Gefühl">${esc(d.note)}</textarea></label>
     ${d.sessionId ? `<button class="btn btn-ghost gl-delete" data-act="gym-delete">${ICONS.trash}<span>Einheit löschen</span></button>` : ''}
+    </div></div>
     <div class="start-bar">
       ${d.sessionId ? '' : restBarHtml()}
       <button class="btn btn-primary btn-xl" data-act="gym-save">${ICONS.check}<span>Speichern</span></button>
@@ -821,7 +831,19 @@ async function handleGymAction(act, el) {
     }
   }
 }
-function drawGymLogKeepScroll() { const y = window.scrollY; drawGymLog(); window.scrollTo(0, y); }
+function drawGymLogKeepScroll() {
+  const y = app.querySelector('.gl-scroll')?.scrollTop || 0;
+  if (document.activeElement?.dataset?.gymField) document.activeElement.blur(); // Tastatur sauber schließen, bevor das Feld verschwindet
+  drawGymLog();
+  app.querySelector('.gl-scroll').scrollTop = y;
+}
+/* iOS schiebt für die Tastatur die ganze Seite hoch und lässt sie danach manchmal so stehen → zurücksetzen. */
+app.addEventListener('focusout', (e) => {
+  if (!e.target.dataset?.gymField) return;
+  setTimeout(() => {
+    if (app.querySelector('.gl-screen') && !document.activeElement?.dataset?.gymField) window.scrollTo(0, 0);
+  }, 100);
+});
 function scrollToFocus() {
   const el = app.querySelector('.gl-ex.is-focus');
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1019,8 +1041,7 @@ function renderGymSummary(sessionId) {
     if (hint) next.push({ ex, hint });
   }
   times.sort((a, b) => a - b);
-  const gaps = times.slice(1).map((t, i) => (t - times[i]) / 1000).filter((g) => g > 5 && g < 900);
-  const avgRest = gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : null;
+  const avgRest = avgRestSec(times);
   const st = computeGymStreak();
   const wc = weekCounts(weekKey(parseDay(s.date)));
   app.innerHTML = `<div class="page page-gymdone">
