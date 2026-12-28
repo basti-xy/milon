@@ -975,6 +975,7 @@ function renderMehr() {
   const tools = [typeof klTileHtml === 'function' ? klTileHtml() : '',
     typeof arTileHtml === 'function' ? arTileHtml() : '',
     typeof rkTileHtml === 'function' ? rkTileHtml() : '',
+    typeof galaxyTileHtml === 'function' ? galaxyTileHtml() : '',
     typeof garminTileHtml === 'function' ? garminTileHtml() : ''].join('');
   app.innerHTML = `<div class="page page-mid page-mehr">
     ${pageHead({ title: 'Mehr', now })}
