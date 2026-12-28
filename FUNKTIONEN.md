@@ -24,6 +24,7 @@ Bei jedem größeren Umbau vorher durchgehen und am Ende abhaken. Stand: v35 (Gy
 - [x] ◐ Abhaken = „Gym ohne Erfassen“ (v42): Split, Datum, Dauer (Standard 60 min), Notiz – z. B. mit Kumpels; in „Letzte Einheiten“ wieder änderbar, „Sätze nachtragen“ öffnet das Bearbeiten
 - [x] ◐ „+ Übung hinzufügen“ (v42) beim Erfassen und Bearbeiten: Übungen anderer Splits (gemeinsamer Verlauf) oder eigene Übung (ID `eigen-…`)
 - [x] ◐ Erfassen: Vorbelegung, Entwurf, Haken mit Uhrzeit, Satz hinzufügen/entfernen, Fokus „Jetzt dran“, Leiste „Noch x von y Sätzen“, Pausenbalken
+- [ ] ◐ Leiste beim Erfassen (v117, Wunsch des Nutzers 28.12.2026): steht fest, nur der Inhalt darüber scrollt; zeigt zusätzlich „Ø Pause“ der laufenden Einheit (Haken zu Haken, 5 s bis 15 min, gleiche Rechnung wie Abschluss-Übersicht) – am iPhone nach Tastatur-Eingaben prüfen
 - [x] ◐ Erste Eingabe ersetzt die alte Zahl (iOS), Wake Lock beim Erfassen, Entwurf beim Sperren des Bildschirms
 - [x] ◐ Abschluss-Übersicht
 - [x] ✓ Wiederholungsziel aus dem Plan (`reps`) vorbelegt statt der Zahl vom letzten Mal, groß „Ziel“, „Warum …?“ (`repsWhy`)

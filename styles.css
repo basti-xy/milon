@@ -772,7 +772,10 @@ details.ex-progress[open] { padding-bottom: 4px; }
 .ex-stats > div { display: flex; flex-direction: column; gap: 2px; }
 .ex-chart { margin-top: 14px; }
 
-.page-gymlog { padding-bottom: calc(200px + var(--safe-bottom)); }
+.gl-screen { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--paper); }
+.gl-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.gl-screen .start-bar { position: static; flex: none; }
+.page-gymlog { padding-bottom: 24px; }
 .gl-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 6px 0 16px; color: var(--text-2); font-size: var(--fs-base); }
 .gl-meta label { display: inline-flex; align-items: center; gap: 6px; }
 .gl-meta input { min-height: 44px; padding: 0 10px; border-radius: var(--radius-sm); corner-shape: var(--corner); border: 1px solid var(--line); background: var(--fill); color: var(--ink); font: inherit; }
@@ -807,10 +810,11 @@ details.ex-progress[open] { padding-bottom: 4px; }
 .gl-ex.is-complete .gl-ex-name .ico { color: var(--good); width: 1em; height: 1em; vertical-align: -2px; }
 .gl-now { font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: .12em; font-weight: 600; color: var(--ink); margin-bottom: 2px; }
 .gl-rest { position: relative; overflow: hidden; max-width: 608px; margin: 0 auto 10px; padding: 8px 14px 12px; border-radius: var(--radius-sm); corner-shape: var(--corner); background: var(--tile); border: 1px solid var(--line); font-size: var(--fs-base); font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.gl-rest-sets { color: var(--text-2); font-size: var(--fs-md); margin-bottom: 2px; font-family: var(--sans); }
-.gl-rest-sets strong { color: var(--ink); }
-.gl-rest-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.gl-rest-row strong { font-size: var(--fs-lg); font-weight: 500; }
+.gl-rest-sets { display: flex; justify-content: space-between; gap: 10px; color: var(--text-2); font-size: var(--fs-md); margin-bottom: 2px; font-family: var(--sans); }
+.gl-rest-sets strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+/* immer genau eine Zeile: brach der Text um, sprang die ganze Leiste beim Wechsel auf „Pause um“ in der Höhe */
+.gl-rest-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; height: 26px; white-space: nowrap; font-family: var(--sans); font-size: var(--fs-md); }
+.gl-rest-row strong { font-family: var(--mono); font-size: var(--fs-lg); font-weight: 500; }
 .gl-rest-plan { color: var(--text-2); font-size: var(--fs-md); white-space: nowrap; }
 .gl-rest-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--ink); transform: scaleX(0); transform-origin: left; will-change: transform; }
 .gl-rest.is-ready { border-color: var(--good); }
