@@ -133,3 +133,4 @@ Bei jedem größeren Umbau vorher durchgehen und am Ende abhaken. Stand: v35 (Gy
 - [x] ◐ Sync verbinden, abgleichen, trennen; Status-Punkt am Zahnrad
 - [x] ◐ Über Milon
 - [x] ◐ Einrichtung beim ersten Start, Offline-Betrieb (Service Worker), Warnung bei blockiertem Speicher, Migration `dehnapp.*` → `milon.*`
+- [x] ✓ Schneller Start (v118, Wunsch des Nutzers 28.12.2026): zeigt sofort die gespeicherten Daten, öffnet auch bei toter Leitung (nach 3 s), lädt nur geänderte Dateien

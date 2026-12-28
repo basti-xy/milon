@@ -6,8 +6,13 @@ alles Inhaltliche liegt im privaten Repo `app-daten`. Vor jedem Push öffentlich
 
 ## Regeln
 - Vanilla JS, kein Framework, kein Build. Offline-fähig.
-- Mobile first (iPhone/iPad, Safe Areas), auch Tablet/Laptop. Offline-fähig (sw.js, Network-first).
+- Mobile first (iPhone/iPad, Safe Areas), auch Tablet/Laptop. Offline-fähig (`sw.js`).
 - Nach jeder Änderung `?v=…` in `index.html` und `CACHE` in `sw.js` hochzählen; neue Dateien in `ASSETS` von `sw.js`.
+- **Tempo (v118, Wunsch des Nutzers 28.12.2026)** – beim Weiterbauen einhalten:
+  - `sw.js`: Dateien mit der eigenen `?v=`-Nummer kommen ohne Rückfrage aus dem Cache → **ohne Hochzählen kommt eine Änderung nie an**. `index.html` kommt vom Server, nach 3 s aus dem Cache.
+  - Start zeigt sofort gespeicherte Daten; nichts vor dem ersten `route()` aufs Netz warten lassen.
+  - `GHSync.readFile` lädt nur Dateien mit neuem sha (Dateilisten für Hauptordner, `health`, `training`, `radkarte`, 10 s gültig). Nach einer Action oder bei „Jetzt abgleichen“ vorher `GHSync.refresh()`.
+  - `store.get` liefert für `SHARED_KEYS` (`app.js`) allen Lesern dasselbe Objekt: nie direkt verändern, immer kopieren. Neue große, oft gelesene Schlüssel dort eintragen.
 - localStorage-Schlüssel heißen `milon.*`. Die alten `dehnapp.*` werden in `app.js` (`migrateStorageKeys`) beim Start
   einmalig kopiert und bleiben vorerst als Rückfall stehen; Ansage-Cache `dehn-ansagen-v1` → `milon-ansagen-v1` (`migrateVoiceCache`).
   Schlüssel **nur mit Migration** umbenennen. Dateinamen in app-daten (`dehn.json`, `dehn-routines.json`, `dehn-audio/`, `gym.json` …)

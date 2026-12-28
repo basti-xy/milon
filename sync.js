@@ -11,6 +11,7 @@
 const GHSync = (() => {
   const CONFIG_KEY = 'ghsync.config.v1';
   const API = 'https://api.github.com';
+  const API_TIMEOUT_MS = 45000; // ganze Antwort, auch große Dateien der Radkarte bei langsamem Netz
 
   class SyncError extends Error {
     constructor(code, message, status) {
@@ -33,6 +34,56 @@ const GHSync = (() => {
   }
   function clearConfig() {
     try { localStorage.removeItem(CONFIG_KEY); } catch { /* egal */ }
+    lists.clear(); texts.clear();
+    try { caches.delete(DATA_CACHE).catch(() => {}); } catch { /* egal */ }
+  }
+
+  /* ---------- Nur Geändertes laden (v118) ----------
+     Statt jede Datei bei jedem Start ganz zu holen, fragt GHSync je Ordner einmal die Dateiliste mit Prüfsummen (sha) ab und
+     lädt nur Dateien, deren sha neu ist. Inhalte liegen im Cache „ghsync-data-v1“ (offline hilft er nicht mit – dafür hat jede App
+     ihren eigenen Zwischenspeicher). Eine Liste gilt LIST_MS lang; refresh() holt sie sofort neu. Veraltet ist nie gefährlich:
+     Beim Schreiben prüft GitHub den sha, bei einem Konflikt liest syncFile alles neu. */
+  const LIST_DIRS = ['', 'health', 'training', 'radkarte'];
+  const LIST_MS = 10000;
+  const DATA_CACHE = 'ghsync-data-v1';
+  const lists = new Map(); // "owner/repo:Ordner" → { at, promise → Map(Dateiname → sha) | null }
+  const texts = new Map(); // "owner/repo/Pfad" → { sha, text }
+  const repoId = (cfg) => `${cfg.owner}/${cfg.repo}`;
+  const splitPath = (p) => { const i = p.lastIndexOf('/'); return i < 0 ? ['', p] : [p.slice(0, i), p.slice(i + 1)]; };
+  function refresh() { lists.clear(); }
+
+  /** Dateiliste eines Ordners; null = nicht verfügbar (dann wird die Datei direkt geholt). Netz- und Limitfehler gehen durch. */
+  function listDir(cfg, dir) {
+    const key = `${repoId(cfg)}:${dir}`;
+    const hit = lists.get(key);
+    if (hit && Date.now() - hit.at < LIST_MS) return hit.promise;
+    const promise = repoApi(cfg, 'GET', `/git/trees/HEAD${dir ? `:${encodeURIComponent(dir)}` : ''}`)
+      .then((r) => (Array.isArray(r?.tree) && !r.truncated ? new Map(r.tree.filter((x) => x.type === 'blob').map((x) => [x.path, x.sha])) : null))
+      .catch((e) => {
+        if (lists.get(key)?.promise === promise) lists.delete(key);
+        if (e.code === 'network' || e.code === 'ratelimit' || e.code === 'auth') throw e;
+        return null;
+      });
+    lists.set(key, { at: Date.now(), promise });
+    return promise;
+  }
+  const cacheUrl = (id) => `./__ghsync/${id.split('/').map(encodeURIComponent).join('/')}`;
+  async function cachedText(id, sha) {
+    const mem = texts.get(id);
+    if (mem) return mem.sha === sha ? mem.text : null;
+    try {
+      const res = await (await caches.open(DATA_CACHE)).match(cacheUrl(id));
+      if (!res || res.headers.get('X-Sha') !== sha) return null;
+      const text = await res.text();
+      if (text.length < 400000) texts.set(id, { sha, text });
+      return text;
+    } catch { return null; }
+  }
+  async function keepText(id, sha, text) {
+    if (text.length < 400000) texts.set(id, { sha, text }); else texts.delete(id); // große Kartendaten nur im Cache, nicht im Arbeitsspeicher
+    try {
+      await (await caches.open(DATA_CACHE)).put(cacheUrl(id), new Response(text, { headers: { 'Content-Type': 'application/json', 'X-Sha': sha } }));
+    } catch { /* ohne Cache wird beim nächsten Start neu geladen */ }
   }
 
   const encPath = (p) => p.split('/').map(encodeURIComponent).join('/');
@@ -52,9 +103,13 @@ const GHSync = (() => {
 
   async function api(cfg, method, url, body) {
     let res;
+    // Zeitgrenze (v118): Bei toter Leitung bliebe der Abgleich sonst für immer „beschäftigt“
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), API_TIMEOUT_MS);
     try {
       res = await fetch(`${API}${url}`, {
         method,
+        signal: ctl.signal,
         cache: 'no-store',
         headers: {
           Accept: 'application/vnd.github+json',
@@ -64,10 +119,12 @@ const GHSync = (() => {
         },
         body: body ? JSON.stringify(body) : undefined,
       });
+      if (res.ok) return res.status === 204 ? null : await res.json();
     } catch {
       throw new SyncError('network', 'Keine Verbindung zu GitHub.');
+    } finally {
+      clearTimeout(timer);
     }
-    if (res.ok) return res.status === 204 ? null : res.json();
     let detail = '';
     try { detail = (await res.json()).message || ''; } catch { /* egal */ }
     if (res.status === 401) throw new SyncError('auth', 'Token ungültig oder abgelaufen.', 401);
@@ -92,6 +149,17 @@ const GHSync = (() => {
   /** Liest die JSON-Datei. Liefert { data, sha } oder null, wenn sie noch nicht existiert. */
   async function readFile(cfg, path) {
     const base = `/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`;
+    const id = `${repoId(cfg)}/${path}`;
+    const [dir, name] = splitPath(path);
+    const list = LIST_DIRS.includes(dir) ? await listDir(cfg, dir) : null;
+    if (list) {
+      const sha = list.get(name);
+      if (!sha) return null; // Ordner gelesen, Datei gibt es (noch) nicht
+      const text = await cachedText(id, sha);
+      if (text != null) {
+        try { return { data: JSON.parse(text), sha }; } catch { /* beschädigt → neu laden */ }
+      }
+    }
     let meta;
     try {
       meta = await api(cfg, 'GET', `${base}/contents/${encPath(path)}`);
@@ -110,11 +178,14 @@ const GHSync = (() => {
       const blob = await api(cfg, 'GET', `${base}/git/blobs/${meta.sha}`);
       text = b64decodeUtf8(blob.content);
     }
+    let data;
     try {
-      return { data: JSON.parse(text), sha: meta.sha };
+      data = JSON.parse(text);
     } catch {
       throw new SyncError('invalid', `${path} im Repository ist kein gültiges JSON.`);
     }
+    if (list) await keepText(id, meta.sha, text);
+    return { data, sha: meta.sha };
   }
 
   /** Lädt eine beliebige Datei (z. B. Audio) roh als ArrayBuffer – bis 100 MB. */
@@ -140,12 +211,22 @@ const GHSync = (() => {
 
   async function writeFile(cfg, path, data, sha, message) {
     const base = `/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`;
-    const r = await api(cfg, 'PUT', `${base}/contents/${encPath(path)}`, {
-      message,
-      content: b64encodeUtf8(JSON.stringify(data, null, 1)),
-      ...(sha ? { sha } : {}),
-    });
-    return r.content.sha;
+    const text = JSON.stringify(data, null, 1);
+    const [dir, name] = splitPath(path);
+    let r;
+    try {
+      r = await api(cfg, 'PUT', `${base}/contents/${encPath(path)}`, { message, content: b64encodeUtf8(text), ...(sha ? { sha } : {}) });
+    } catch (e) {
+      lists.delete(`${repoId(cfg)}:${dir}`); // Konflikt oder unklar, ob es ankam → Liste neu holen
+      throw e;
+    }
+    const newSha = r.content.sha;
+    if (LIST_DIRS.includes(dir)) {
+      const list = await lists.get(`${repoId(cfg)}:${dir}`)?.promise.catch(() => null);
+      list?.set(name, newSha);
+      await keepText(`${repoId(cfg)}/${path}`, newSha, text);
+    }
+    return newSha;
   }
 
   /**
@@ -173,5 +254,5 @@ const GHSync = (() => {
     throw new SyncError('conflict', 'Abgleich fehlgeschlagen (mehrfache gleichzeitige Änderung).');
   }
 
-  return { getConfig, setConfig, clearConfig, testRepo, readFile, readRaw, writeFile, syncFile, repoApi, SyncError };
+  return { getConfig, setConfig, clearConfig, testRepo, readFile, readRaw, writeFile, syncFile, repoApi, refresh, SyncError };
 })();
