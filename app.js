@@ -51,12 +51,27 @@ const APP_DEFAULTS = {
   appTheme: 'light',  // übrige App: light | dark | auto (wie iPhone/iPad) – unabhängig von captureDark
 };
 
-/* ---------- Speicher (localStorage, immer mit try/catch) ---------- */
+/* ---------- Speicher (localStorage, immer mit try/catch) ----------
+   Große, oft gelesene Daten (SHARED_KEYS) werden nur neu eingelesen, wenn sich der gespeicherte Text geändert hat (v118) – „Heute“ las
+   sie vorher über 200-mal pro Aufbau ein. Alle Leser bekommen dabei DASSELBE Objekt: nie direkt verändern, immer kopieren
+   ({ ...x }, .map, .slice). Schlüssel, deren Leser das Ergebnis verändern (Verlauf, Einstellungen, Ausrüstung, Gym-Entwurf), gehören nicht hierher. */
+const SHARED_KEYS = new Set([
+  'milon.plan.uhrzeiten.v1', 'milon.health.cache.v1', 'milon.health.history.v1', 'milon.health.stats.v1', 'milon.health.kraft.v1',
+  'milon.gymplans.cache.v1', 'milon.gym.sessions.v1', 'milon.units.entries.v1', 'milon.training.cache.v1',
+  'milon.abend.result.v1', 'milon.abend.entries.v1', 'milon.kleidung.modell.v1', 'milon.kleidung.wetter.v1', 'milon.ausruestung.einheiten.v1',
+]);
+const parsed = new Map(); // Schlüssel → { raw, value }
 const store = {
   get(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
-      return raw == null ? fallback : JSON.parse(raw);
+      if (raw == null) { parsed.delete(key); return fallback; }
+      if (!SHARED_KEYS.has(key)) return JSON.parse(raw);
+      const hit = parsed.get(key);
+      if (hit && hit.raw === raw) return hit.value;
+      const value = JSON.parse(raw);
+      parsed.set(key, { raw, value });
+      return value;
     } catch {
       return fallback;
     }
@@ -2162,6 +2177,7 @@ app.addEventListener('click', async (e) => {
       break;
     }
     case 'sync-now':
+      GHSync.refresh();
       await runSync();
       await loadRoutines(); // auch geänderte Routinen holen
       await loadGymPlans();
@@ -2243,6 +2259,7 @@ document.addEventListener('keyup', (e) => {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (run && !run.finished) { requestWakeLock(); tick(); return; }
+  GHSync.refresh(); // Dateiliste neu holen
   if (DATA) rerenderCurrent(); // Datumswechsel über Nacht
   if (DATA) scheduleSync(); // Änderungen von anderen Geräten holen
   if (DATA) { loadTraining(); loadGymPlans(); loadValues(); loadHealth(); }
@@ -2257,6 +2274,7 @@ window.addEventListener('online', () => { if (DATA) scheduleSync(); });
  *  1. privates GitHub-Repository (wenn Sync eingerichtet und online) → wird zwischengespeichert
  *  2. lokale routines.json (nur bei lokalem Betrieb vorhanden, nicht auf GitHub Pages)
  *  3. Zwischenspeicher vom letzten Laden (offline)
+ * Beim Start (init) zeigt Milon seit v118 zuerst den Zwischenspeicher und ruft das hier im Hintergrund auf.
  */
 async function loadRoutines() {
   routinesError = null;
@@ -2294,15 +2312,27 @@ function useRoutines(json, source) {
   return true;
 }
 
+/** Routinen im Hintergrund holen; nur bei Änderungen neu zeichnen (nie während einer Einheit – rerenderCurrent prüft das). */
+async function refreshRoutines() {
+  const before = JSON.stringify(DATA);
+  await loadRoutines();
+  if (JSON.stringify(DATA) !== before) rerenderCurrent();
+}
+
 async function init() {
   refreshCfg();
   applyAudioSessionOnce(); // vor jedem Ton
   storageOk = checkStorage();
-  await loadRoutines();
+  // Mit gespeicherten Routinen sofort starten, GitHub im Hintergrund (v118) – vorher wartete die erste Anzeige aufs Netz
+  const cached = store.get(KEYS.routinesCache, null);
+  if (validRoutines(cached)) {
+    useRoutines(cached, 'cache');
+    refreshRoutines();
+  } else await loadRoutines();
   loadVoiceIndex(); // Ansage-Aufnahmen (im Hintergrund)
-  if (storageOk) await requestPersist(getHistory().length > 0); // erst fragen, wenn es etwas zu schützen gibt
   window.addEventListener('hashchange', route);
   route();
+  if (storageOk) requestPersist(getHistory().length > 0); // erst fragen, wenn es etwas zu schützen gibt
   scheduleSync(0);
   loadTraining(); // Wochenübersicht (im Hintergrund)
   loadGymPlans(); // Gym-Pläne (gym.js, im Hintergrund)

@@ -1,6 +1,10 @@
-// Service Worker: Network-first, damit Updates sofort ankommen – offline wird aus dem Cache geliefert.
+// Service Worker (seit v118): Die Seite kommt vom Server, damit Updates sofort ankommen – antwortet er nicht in NAV_TIMEOUT_MS,
+// aus dem Cache. Alle Dateien der eigenen Version kommen direkt aus dem Cache (?v=… muss zu CACHE passen!).
 // Die Routinen liegen nicht hier, sondern privat bei GitHub (die App speichert sie selbst zwischen).
-const CACHE = 'milon-v117';
+const CACHE = 'milon-v118';
+const VERSION = CACHE.replace('milon-v', '');
+const NAV_TIMEOUT_MS = 3000;
+const SCOPE = new URL(self.registration.scope);
 const ASSETS = [
   './',
   'index.html',
@@ -42,8 +46,16 @@ const ASSETS = [
   'icons/apple-touch-icon.png',
 ];
 
+// Beim Installieren alles frisch vom Server prüfen (no-cache) – ab hier kommen diese Dateien ohne Rückfrage aus dem Cache.
+// Passt index.html noch nicht zur Version (GitHub Pages verteilt gerade), schlägt die Installation fehl und der Browser versucht es später erneut.
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    const c = await caches.open(CACHE);
+    await c.addAll(ASSETS.map((u) => new Request(u, { cache: 'no-cache' })));
+    const html = await (await c.match('index.html')).text();
+    if (!html.includes(`app.js?v=${VERSION}"`)) { await caches.delete(CACHE); throw new Error('index.html passt nicht zu ' + CACHE); }
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener('activate', (event) => {
@@ -80,24 +92,39 @@ self.addEventListener('notificationclick', (event) => {
   }));
 });
 
+/** Antwort aus dem Cache dieser Version (ohne ?v=…). */
+const fromCache = async (req) => (await caches.open(CACHE)).match(req, { ignoreSearch: true });
+const isPage = (url) => url.pathname === SCOPE.pathname || url.pathname === `${SCOPE.pathname}index.html`;
+
+/** Seite: zuerst der Server (Updates kommen beim ersten Öffnen an), nach NAV_TIMEOUT_MS oder bei einem Fehler die gespeicherte.
+ *  Die Antwort wird NICHT in den Cache gelegt: Dort liegt immer ein zusammenpassender Satz Dateien einer Version. */
+async function page(req) {
+  const net = fetch(req.url, { cache: 'no-cache' });
+  net.catch(() => {});
+  const hit = await fromCache('index.html');
+  if (!hit) return net;
+  const late = new Promise((r) => { setTimeout(r, NAV_TIMEOUT_MS, null); });
+  try {
+    const res = await Promise.race([net, late]);
+    return res && res.status < 500 ? res : hit;
+  } catch { return hit; }
+}
+
+/** Dateien der eigenen Version, Schriften, Symbole und Leaflet: sofort aus dem Cache. Alles andere (z. B. schon die nächste Version): Server, sonst Cache. */
+async function asset(req, url) {
+  const fixed = /\/(fonts|icons|vendor)\//.test(url.pathname);
+  if (fixed || url.searchParams.get('v') === VERSION) {
+    const hit = await fromCache(req);
+    if (hit) return hit;
+  }
+  try { return await fetch(req, { cache: 'no-cache' }); }
+  catch { return (await fromCache(req)) || Response.error(); }
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  // Immer beim Server nachfragen (304 ist billig), damit Updates nie im HTTP-Cache hängen bleiben
-  const fresh = req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache' }) : fetch(req, { cache: 'no-cache' });
-  event.respondWith(
-    fresh
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-        }
-        return res;
-      })
-      .catch(() =>
-        caches.match(req, { ignoreSearch: true })
-          .then((hit) => hit || (req.mode === 'navigate' ? caches.match('index.html') : undefined))
-          .then((hit) => hit || Response.error())
-      )
-  );
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (req.mode !== 'navigate') event.respondWith(asset(req, url));
+  else if (isPage(url)) event.respondWith(page(req));
 });

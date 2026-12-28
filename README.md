@@ -51,8 +51,8 @@ Sportarten als Punkte mit Symbol (gefüllt = erledigt, Ring = offen). Beim Erfas
 | `werte.js` | Werte |
 | `abend.js` | Abend & Schlaf: Karte „Abend“ auf Heute, Fenster zum Eintragen (auch einmal am Tag beim ersten Öffnen), Seite `#/abend` mit Verlauf und Auswertung |
 | `push.js` | Push-Mitteilungen (Anmeldung in `push/abos.json` des Daten-Repos) und Zahl am App-Icon (offene Gym- und Dehn-Einheiten) |
-| `sync.js` | `GHSync`: Lesen/Schreiben einer Datei im Daten-Repository mit Konflikt-Wiederholung |
-| `sw.js` | Service Worker (Network-first, offline aus dem Cache; zeigt Push-Mitteilungen und setzt die Zahl am Icon) |
+| `sync.js` | `GHSync`: Lesen/Schreiben einer Datei im Daten-Repository mit Konflikt-Wiederholung; lädt nur Dateien, die sich geändert haben (Cache `ghsync-data-v1`) |
+| `sw.js` | Service Worker (Seite vom Server, nach 3 s oder offline aus dem Cache; Dateien der eigenen Version direkt aus dem Cache; zeigt Push-Mitteilungen und setzt die Zahl am Icon) |
 | `fonts/` | Schriften (woff2, lateinisch) |
 
 Nach jeder Änderung die Versionen hochzählen: `?v=…` in `index.html` und `CACHE` in `sw.js`.

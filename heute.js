@@ -114,6 +114,7 @@ async function refreshHealthNow({ auto = false } = {}) {
     } catch { continue; } // kurz kein Netz – weiter warten
     if (!wf) continue;
     if (wf.status !== 'completed') { setRefresh('running', wf.status === 'queued' ? 'Wartet auf GitHub …' : 'Garmin-Daten und Trainingsplan werden abgerufen …', wf.html_url); continue; }
+    GHSync.refresh(); // die Action hat Dateien geändert
     if (wf.conclusion === 'success') {
       await loadHealth();
       const d = healthData();
@@ -172,6 +173,7 @@ async function kalSyncNow() {
     } catch { continue; }
     if (!wf) continue;
     if (wf.status !== 'completed') { setKal('running', wf.status === 'queued' ? 'Wartet auf GitHub …' : 'Kalender wird abgeglichen …', wf.html_url); continue; }
+    GHSync.refresh();
     await loadHealth();
     try { await runSync(); } catch { /* Verschiebungen aus dem Kalender kommen beim nächsten Abgleich */ }
     if (wf.conclusion === 'success') setKal('done', 'Fertig – Kalender und Milon sind abgeglichen.', '');

@@ -275,7 +275,7 @@ function handleUnitAction(act, el) {
 function openUnitSheet(it) {
   const old = unitEntryFor(it);
   const st = {
-    carbs: old?.carbs_g ?? null, parts: Array.isArray(old?.carbs_parts) ? old.carbs_parts.slice() : [], manual: false,
+    carbs: old?.carbs_g ?? null, parts: Array.isArray(old?.carbs_parts) ? old.carbs_parts.map((p) => ({ ...p })) : [], manual: false,
     fluid: old?.fluid_ml ?? null, gut: old?.gut || null, note: old?.note || '', rpe: old?.rpe ?? null, sodium: old?.sodium_mg ?? null,
     art: old?.art || it.art || null, messM: old?.mess_m ?? null, messRpe: old?.mess_rpe ?? null, feel: old?.feel ?? null,
     none: !!old?.ohne_verpflegung,   // Schalter „Nichts gegessen und getrunken“ (v87): leer = unbekannt, Schalter = sicher nichts
