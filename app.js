@@ -184,6 +184,7 @@ const ICONS = {
   shirt: svg('<path d="M8.5 3.5L3 6.5l2 5 2.5-1V20.5h9V10.5l2.5 1 2-5-5.5-3a3.5 3.5 0 0 1-7 0z"/>'),
   bike: svg('<circle cx="5.8" cy="16" r="3.8"/><circle cx="18.2" cy="16" r="3.8"/><path d="M5.8 16l3.7-7h6.3l2.4 7M9.5 9l2.7 7 3.6-7M5.8 16h6.4M8 6.5h3M9.5 9l-.7-2.5M15.8 9l-.8-3h2.7"/>'),
   map: svg('<path d="M3.5 6.5l5.5-2.5 6 2.5 5.5-2.5v13.5L15 20l-6-2.5L3.5 20zM9 4v13.5M15 6.5V20"/>'),
+  star: svg('<path d="M12 3c.6 5.6 3.4 8.4 9 9-5.6.6-8.4 3.4-9 9-.6-5.6-3.4-8.4-9-9 5.6-.6 8.4-3.4 9-9z"/><path d="M19 3.5v3M17.5 5h3"/>'),
   watch: svg('<rect x="5.5" y="6" width="13" height="12" rx="3.5"/><path d="M8.5 6l.6-3.5h5.8l.6 3.5M8.5 18l.6 3.5h5.8l.6-3.5M8.3 10.8c1.2-1.1 2.4-1.1 3.7 0s2.5 1.1 3.7 0M8.3 14c1.2-1.1 2.4-1.1 3.7 0s2.5 1.1 3.7 0"/>'),
   soundOn: svg('<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>'),
   soundOff: svg('<path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
@@ -1148,6 +1149,7 @@ const tabbarEl = document.getElementById('tabbar');
 function updateTabbar(name, arg = '') {
   const cur = tabOf(name, arg);
   const show = !!DATA && !!cur && !(run && !run.finished) && name !== 'radkarte';   // Radkarte: Vollbild ohne Leiste (v109)
+  document.body.classList.toggle('is-gx-full', !!DATA && name === 'galaxy');   // Galaxy: Vollbild (v119)
   document.body.classList.toggle('is-rk-full', !!DATA && name === 'radkarte');
   tabbarEl.hidden = !show;
   document.body.classList.toggle('has-tabbar', show);
@@ -1265,6 +1267,9 @@ function route({ keepScroll = false } = {}) {
       return;
     case 'radkarte':
       renderRadkarte(); // radkarte.js
+      return;
+    case 'galaxy':
+      renderGalaxy(); // galaxy.js (v119: jede Einheit ein Stern)
       return;
     case 'werte':
       renderWerte();
@@ -2102,6 +2107,7 @@ app.addEventListener('click', async (e) => {
   if (act.startsWith('ab-')) { handleAbendAction(act, el); return; } // abend.js
   if (act.startsWith('ar-')) { handleArAction(act, el); return; } // ausruestung.js
   if (act.startsWith('gc-')) { handleGarminAction(act); return; } // garmin.js
+  if (act.startsWith('gx-')) { handleGalaxyAction(act, el); return; } // galaxy.js
   if (act.startsWith('rk-')) { handleRkAction(act, el); return; } // radkarte.js
   if (act === 'set-gymday') {
     const day = Number(el.dataset.day);
