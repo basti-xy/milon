@@ -34,7 +34,7 @@ async function loadHealth() {
   }
   if (typeof loadStats === 'function' && await loadStats()) changed = true;   // statistik.js (health/stats.json)
   if (typeof loadKraft === 'function' && await loadKraft()) changed = true;   // kraft.js (health/kraft.json)
-  if (changed && ['home', 'koerper', 'plan', 'belastung', 'werte', 'statistik', 'wochen', 'kraft', 'mehr'].includes(currentRoute().name)) rerenderCurrent();
+  if (changed && ['home', 'koerper', 'plan', 'belastung', 'werte', 'statistik', 'jahr', 'wochen', 'kraft', 'mehr'].includes(currentRoute().name)) rerenderCurrent();
   autoRefreshFirstOpen();
 }
 
