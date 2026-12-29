@@ -1,7 +1,7 @@
 // Service Worker (seit v118): Die Seite kommt vom Server, damit Updates sofort ankommen – antwortet er nicht in NAV_TIMEOUT_MS,
 // aus dem Cache. Alle Dateien der eigenen Version kommen direkt aus dem Cache (?v=… muss zu CACHE passen!).
 // Die Routinen liegen nicht hier, sondern privat bei GitHub (die App speichert sie selbst zwischen).
-const CACHE = 'milon-v119';
+const CACHE = 'milon-v120';
 const VERSION = CACHE.replace('milon-v', '');
 const NAV_TIMEOUT_MS = 3000;
 const SCOPE = new URL(self.registration.scope);
