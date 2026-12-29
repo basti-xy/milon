@@ -3,7 +3,7 @@
 /* =========================================================================
    Milon – Jahre & Statistik (#/statistik, früher Kachel im Training-Tab, seit v104 Unterreiter in Fortschritt)
    Daten: health/stats.json (erzeugt im Daten-Repository von training/build_stats.py):
-   days = Tagesreihen (km, Stunden, Einheiten, TSS je Sportart, Gym/Dehnen, Schlaf, Gewicht), years = Jahresübersichten.
+   days = Tagesreihen (km, Stunden, Einheiten, TSS je Sportart, Gym/Dehnen, Schlaf, Gewicht), years = Jahresübersichten (seit v121 eigene Seite #/jahr, jahr.js).
    Gruppiert wird automatisch nach Zeitraum (1 Monat = Tage, 12 Wochen bis 1 Jahr = Wochen, 2 Jahre/Alles = Monate).
    ========================================================================= */
 const STATS_PATH = 'health/stats.json';
@@ -24,7 +24,7 @@ const ST_RANGES = [
 const ST_SPORT_LABEL = { all: 'Alle', swim: 'Schwimmen', bike: 'Rad', run: 'Laufen', other: 'Sonstiges', gym: 'Gym', dehn: 'Dehnen' };
 const ST_SPORT_CLASS = { swim: 's-swim', bike: 's-bike', run: 's-run', other: 's-other', gym: 's-strength', dehn: 's-stretch' };
 const ST_MON = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-let stMetric = 'km', stSport = 'all', stRange = '1y', stYear = null, stSel = null;
+let stMetric = 'km', stSport = 'all', stRange = '1y', stSel = null;
 
 const statsData = () => { const d = store.get(STATS_KEY, null); return d && d.days && Array.isArray(d.days.dates) ? d : null; };
 async function loadStats() {
@@ -205,9 +205,6 @@ function renderStatistik() {
     ? `${stGroupLabel(agg.keys[sel], agg.group, true)}: ${m.agg === 'mean' ? `${stFmt(agg.series[sports[0]][sel], m.dec)} ${m.unit}`
       : sports.map((s) => `${sports.length > 1 ? `${ST_SPORT_LABEL[s]} ` : ''}${stFmt(agg.series[s][sel], m.dec)}${m.unit ? ` ${m.unit}` : ''}`).join(' · ')}`
     : 'Balken antippen für den Wert.';
-  const years = (d.years || []).slice().reverse();
-  if (!stYear || !years.find((y) => String(y.year) === String(stYear))) stYear = years[0]?.year;
-  const yr = years.find((y) => String(y.year) === String(stYear));
   const cum = m.agg === 'sum' ? stCumSvg(d, stMetric, m.sports ? stSport : null) : null;
   const seg = (items, cur, act) => `<div class="seg st-seg" role="tablist">${items.map(([id, l]) => `<button role="tab" class="${String(id) === String(cur) ? 'is-on' : ''}" aria-selected="${String(id) === String(cur)}" data-act="${act}" data-v="${esc(String(id))}">${esc(l)}</button>`).join('')}</div>`;
   const first = agg.keys[0], last = agg.keys[agg.keys.length - 1];
@@ -244,61 +241,9 @@ function renderStatistik() {
       <div class="m small muted ld-axis"><span>Jan</span><span>Jul</span><span>Dez</span></div>
       <ul class="kd-list" style="margin-top:10px">${cum.rows.map((r) => `<li><span>${esc(r.y)}</span><span>bis heute ${stFmt(r.upto, m.dec)}${m.unit ? ` ${m.unit}` : ''} · Jahr ${stFmt(r.total, m.dec)}</span></li>`).join('')}</ul>
     </section>` : ''}
-    ${yr ? `<h2 class="section-title">Jahresübersicht</h2>
-    <div class="ld-ctrl st-ctrl">${seg(years.map((y) => [y.year, String(y.year)]), stYear, 'st-year')}</div>
-    ${stYearHtml(d, yr)}` : ''}
+    ${(d.years || []).length ? trLinkRow('#/jahr', 'Jahresübersicht', 'Karte, längste Einheiten, Wettkämpfe und Bestzeiten je Jahr') : ''}
     <p class="footnote">${esc(d.src?.activities || '')}. Schlaf: ${esc(d.src?.sleep_h || '')}. Stand ${esc(dateShort(d.updated))}.</p>
   </div>`;
-}
-
-function stYearHtml(d, y) {
-  const s = y.sports;
-  // Monate: Stunden je Sportart aus den Tagesreihen
-  const months = Array.from({ length: 12 }, () => ({ swim: 0, bike: 0, run: 0, other: 0 }));
-  d.days.dates.forEach((k, i) => {
-    if (k.slice(0, 4) !== String(y.year)) return;
-    const mo = Number(k.slice(5, 7)) - 1;
-    for (const sp of ['swim', 'bike', 'run', 'other']) months[mo][sp] += d.days[`${sp}_h`][i] || 0;
-  });
-  const mx = Math.max(1, ...months.map((x) => x.swim + x.bike + x.run + x.other));
-  const bars = months.map((x, i) => {
-    let base = 0;
-    const segs = ['swim', 'bike', 'run', 'other'].map((sp) => { const hgt = (x[sp] / mx) * 100; const r = hgt ? `<i class="${ST_SPORT_CLASS[sp]}" style="height:${hgt.toFixed(1)}%;bottom:${base.toFixed(1)}%"></i>` : ''; base += hgt; return r; }).join('');
-    return `<div class="st-mo"><div class="st-mo-bar">${segs}</div><span>${ST_MON[i].slice(0, 1)}</span></div>`;
-  }).join('');
-  const row = (label, val) => `<li><span>${esc(label)}</span><span>${val}</span></li>`;
-  const lg = y.longest || {};
-  return `<section class="tile ld-detail">
-    <div class="kd-stats st-year-stats">
-      <div><span class="k">Stunden</span><strong>${stFmt(y.hours)}</strong></div>
-      <div><span class="k">Einheiten</span><strong>${stFmt(y.units)}</strong></div>
-      <div><span class="k">TSS</span><strong>${stFmt(y.tss)}</strong></div>
-    </div>
-    ${y.complete ? '' : `<p class="small muted" style="margin:6px 0 0">Laufendes Jahr, Stand ${esc(dateShort(d.updated))}.</p>`}
-    <div class="st-months" aria-label="Stunden pro Monat">${bars}</div>
-    <ul class="kd-list">
-      ${['swim', 'bike', 'run'].map((sp) => row(ST_SPORT_LABEL[sp], `${stFmt(s[sp].km)} km · ${stFmt(s[sp].h, 1)} h · ${s[sp].n}×`)).join('')}
-      ${y.other_n ? row('Sonstiges', `${stFmt(y.other_h, 1)} h · ${y.other_n}×`) : ''}
-      ${y.gym_n || y.dehn_n ? row('Gym · Dehnen (Milon)', `${y.gym_n}× · ${y.dehn_n}×`) : ''}
-      ${y.elev_m ? row('Höhenmeter Rad + Laufen', `${stFmt(y.elev_m)} m`) : ''}
-    </ul>
-  </section>
-  <section class="tile ld-detail">
-    <div class="k">Höhepunkte</div>
-    <ul class="kd-list">
-      ${lg.bike ? row('Längste Radfahrt', `${stFmt(lg.bike.km)} km · ${esc(dateShort(lg.bike.date))}`) : ''}
-      ${lg.run ? row('Längster Lauf', `${stFmt(lg.run.km, 1)} km · ${esc(dateShort(lg.run.date))}`) : ''}
-      ${lg.swim ? row('Längstes Schwimmen', `${stFmt(lg.swim.km, 1)} km · ${esc(dateShort(lg.swim.date))}`) : ''}
-      ${y.biggest_week ? row('Größte Woche', `${stFmt(y.biggest_week.h, 1)} h · ${esc(y.biggest_week.week.replace(/^(\d+)-W0?/, 'KW ').replace(/$/, ''))}`) : ''}
-      ${y.peak_ctl ? row('Höchste Fitness', `${stFmt(y.peak_ctl.ctl)} · ${esc(dateShort(y.peak_ctl.date))}`) : ''}
-    </ul>
-  </section>
-  ${y.races?.length ? `<section class="tile ld-detail"><div class="k">Wettkämpfe</div><ul class="st-races">${y.races.map((r) => `<li>
-      <span class="m small muted">${esc(dateShort(r.date))}</span><strong>${esc(r.name)}</strong>
-      ${r.prs?.length ? `<span class="st-pr">Bestzeit ${esc(r.prs.join(' · '))}</span>` : ''}
-      ${r.note ? `<span class="small muted">${esc(r.note)}</span>` : ''}</li>`).join('')}</ul></section>` : ''}
-  ${y.prs?.length ? `<section class="tile ld-detail"><div class="k">Bestzeiten und Bestwerte</div><ul class="kd-list">${y.prs.map((p) => row(`${p.item} · ${dateShort(p.date)}`, `${esc(String(p.value))}${p.unit && p.unit !== 'h' && p.unit !== 'min' ? ` ${esc(p.unit)}` : ''}`)).join('')}</ul></section>` : ''}
-  <p class="small muted" style="margin:8px 2px">Daten ${esc(String(y.year))}: ${esc(y.note || '')}</p>`;
 }
 
 function handleStatsAction(act, el) {
@@ -314,7 +259,6 @@ function handleStatsAction(act, el) {
   if (act === 'st-metric') { stMetric = el.dataset.v; stSel = null; }
   else if (act === 'st-sport') { stSport = el.dataset.v; stSel = null; }
   else if (act === 'st-range') { stRange = el.dataset.v; stSel = null; }
-  else if (act === 'st-year') stYear = el.dataset.v;
   else if (act === 'st-sel') { const i = Number(el.dataset.i); stSel = stSel === i ? null : i; }
   else return false;
   const y = window.scrollY;

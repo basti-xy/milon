@@ -997,16 +997,6 @@ details.ex-progress[open] { padding-bottom: 4px; }
 .st-key-cur { background: var(--ink); height: 3px; } .st-key-old { background: var(--text-3); height: 2px; }
 .st-cum { fill: none; stroke: var(--text-3); stroke-width: 1.2; stroke-linejoin: round; }
 .st-cum.is-cur { stroke: var(--ink); stroke-width: 2.2; }
-.st-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; margin: 14px 0 6px; }
-.st-mo { display: flex; flex-direction: column; align-items: center; gap: 3px; }
-.st-mo-bar { position: relative; width: 100%; height: 56px; }
-.st-mo-bar i { position: absolute; left: 15%; right: 15%; display: block; border-radius: 1px; background: var(--text-3); }
-.st-mo-bar i.s-swim { background: var(--sport-swim); } .st-mo-bar i.s-bike { background: var(--sport-bike); } .st-mo-bar i.s-run { background: var(--sport-run); }
-.st-mo span { font-family: var(--mono); font-size: var(--fs-2xs); color: var(--text-2); }
-.st-races { list-style: none; padding: 0; margin: 6px 0 0; }
-.st-races li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--hair); }
-.st-races strong { font-weight: 600; font-size: var(--fs-md); }
-.st-pr { font-size: var(--fs-sm); color: var(--race-text); }
 .ld-detail + .section-title, .ld-detail + .ld-detail { margin-top: 12px; }
 
 /* ---------- Einheit erfassen (einheit.js) ---------- */
@@ -1645,3 +1635,60 @@ body.is-gx-full { overflow: hidden; }
 .gx-card { position: absolute; max-width: 250px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); corner-shape: var(--corner); background: var(--tile); font-size: var(--fs-md); pointer-events: none; }
 .gx-card b { display: block; font-family: var(--serif); font-weight: 500; font-size: var(--fs-lg); line-height: 1.2; }
 @media (max-width: 480px) { .gx-views .btn { font-size: var(--fs-xs); } .gx-sports { gap: 0 10px; justify-content: space-between; } .gx-sports button { font-size: var(--fs-sm); } }
+
+/* ---------- v121: Fortschritt → Jahr (jahr.js) – Jahres-Heatmap und Höhepunkte ---------- */
+.page-jahr h2 { margin: 48px 0 10px; font: 500 var(--fs-3xl)/1.1 var(--serif); letter-spacing: -.01em; }
+.page-jahr canvas { display: block; width: 100%; }
+.page-jahr p { margin: 3px 0 0; font-size: var(--fs-sm); line-height: 1.4; color: var(--text-2); }
+.jr-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; }
+.jr-m { font-family: var(--mono); font-size: var(--fs-sm); color: var(--text-2); }
+.jr-l { font-size: var(--fs-md); font-weight: 600; }
+.jr-v { margin: 4px 0 6px; font: 500 40px/1 var(--serif); font-variant-numeric: lining-nums; letter-spacing: -.02em; white-space: nowrap; }
+.jr-v small { font-size: .5em; letter-spacing: 0; }
+.jr-top { display: flex; justify-content: space-between; gap: 12px; min-height: 19px; margin: 14px 0 6px; }
+.jr-top b { font-weight: 500; color: var(--sport-swim); }
+.jr-map { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); corner-shape: var(--corner); background: var(--tile); }
+.jr-map canvas { aspect-ratio: 1 / 1.15; touch-action: pan-y; cursor: grab; }
+.jr-map.is-empty { display: grid; place-items: center; aspect-ratio: 1 / 1.15; padding: 16px; text-align: center; }
+.jr-home, .jr-zoom button { height: 44px; border: 1.5px solid var(--ink); border-radius: var(--radius-pill); background: var(--tile); color: var(--ink); cursor: pointer; }
+.jr-home { position: absolute; left: 10px; bottom: 10px; padding: 0 16px; font-size: var(--fs-md); font-weight: 600; }
+.jr-home[hidden] { display: none; }
+.jr-zoom { position: absolute; right: 10px; bottom: 10px; display: grid; gap: 8px; }
+.jr-zoom button { width: 44px; padding: 0; font: 500 var(--fs-2xl)/1 var(--serif); }
+.jr-scale { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; font-size: var(--fs-sm); color: var(--text-2); }
+.jr-scale i { flex: 0 0 96px; height: 6px; border-radius: 3px; }
+.page-jahr .jr-hint { margin-top: 8px; }
+.jr-big { margin: 26px 0 8px; font: 500 clamp(64px, 21vw, 104px)/.95 var(--serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.03em; white-space: nowrap; }
+.jr-big small { margin-left: .2em; font-size: .32em; letter-spacing: 0; }
+.jr-trio { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 28px; color: var(--ink); }
+.jr-long { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 16px; padding-top: 16px; border-top: 1px solid var(--ink); }
+.jr-long canvas { aspect-ratio: 1; margin-bottom: 10px; }
+.jr-long-bike { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: end; }
+.jr-rows { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--ink); }
+.jr-rows li > * { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: baseline; width: 100%; min-height: 44px; padding: 11px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; }
+.jr-rows button { cursor: pointer; }
+.jr-n { font: 500 var(--fs-xl)/1.2 var(--serif); }
+.jr-t { font: 500 var(--fs-2xl)/1.1 var(--serif); font-variant-numeric: lining-nums tabular-nums; text-align: right; }
+.jr-t.is-pr { color: var(--race-text); }
+.jr-s { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; }
+.jr-badge { font-family: var(--sans); font-weight: 600; color: var(--race-text); }
+.jr-best li > * { grid-template-columns: minmax(0, 1fr) auto minmax(104px, auto); }
+.jr-best .jr-t { font-size: var(--fs-3xl); }
+.jr-sp { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
+h2 + .jr-sp { border-color: var(--ink); }
+.jr-sp .jr-m { text-align: right; }
+.jr-sp.s-bike .jr-l { color: var(--sport-bike); } .jr-sp.s-run .jr-l { color: var(--sport-run); } .jr-sp.s-swim .jr-l { color: var(--sport-swim); }
+.jr-mb { display: grid; grid-template-columns: 34px minmax(0, 1fr) 44px; gap: 8px; align-items: center; padding: 4px 0; font-size: var(--fs-md); }
+.jr-mb div { display: flex; gap: 2px; height: 16px; }
+.jr-mb i { display: block; border-radius: 2px; background: var(--text-3); }
+.jr-mb i.s-bike { background: var(--sport-bike); } .jr-mb i.s-run { background: var(--sport-run); } .jr-mb i.s-swim { background: var(--sport-swim); }
+.jr-mb .jr-m { text-align: right; }
+.jr-more { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 16px; border-top: 1px solid var(--ink); }
+.jr-more > div { padding: 14px 0; }
+@media (min-width: 768px) {
+  .jr-map canvas, .jr-map.is-empty { aspect-ratio: 1.45; }
+  .jr-trio { justify-content: flex-start; }
+  .jr-long { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; align-items: start; }
+  .jr-long-bike { grid-column: auto; display: block; }
+  .jr-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; align-items: start; }
+}

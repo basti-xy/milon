@@ -38,7 +38,8 @@ Bei jedem größeren Umbau vorher durchgehen und am Ende abhaken. Stand: v35 (Gy
 - [x] ◐ Gemeinsamer Kalender Gym / Dehnen / Wettkampf, 5 Wochen, blätterbar
 - [x] ✓ Jahre & Statistik (#/statistik, Kachel im Training-Tab, v37): Kilometer · Stunden · Einheiten · TSS · Schlaf · Gewicht,
   Sportart wählbar, Zeitraum 1 Monat / 12 Wochen / 6 Monate / 1 Jahr / 2 Jahre / Alles (automatisch nach Tag/Woche/Monat gruppiert),
-  Balken antippen = Wert; Jahresvergleich aufsummiert; Jahresübersicht je Jahr (Summen, Monate, Höhepunkte, Wettkämpfe, Bestwerte)
+  Balken antippen = Wert; Jahresvergleich aufsummiert; Jahresübersicht seit v121 eigene Seite
+- [x] ◐ Jahresübersicht (#/jahr, v121, Wunsch des Nutzers 28./29.12.2026): Jahr und Sportart wählbar, Heatmap rund um Zuhause (ziehen, zoomen, „Zuhause“), längste Radfahrt/Lauf/Schwimmen mit Strecke, Wettkämpfe und Bestzeiten (antippen = Strecke auf der Karte), Sportarten mit Vorjahr, Stunden pro Monat, größte Woche, Fitness, TSS, Gym, Dehnen; Strecken offline aus dem Gerätespeicher; Jahre ohne Strecken ohne Karte
   - v72: Aufklapper „Wie die Stunden gezählt werden“ unter dem Diagramm; Text kommt aus `stats.json → zeit_info` (Daten-Repository,
     damit aktuelle Werte wie die Pause pro 100 m beim Schwimmen dort an einer Stelle stehen)
 

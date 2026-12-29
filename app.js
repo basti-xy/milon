@@ -1134,7 +1134,7 @@ const MAIN_TABS = [
   { id: 'fortschritt', href: '#/fortschritt', label: 'Fortschritt' },
   { id: 'mehr', href: '#/mehr', label: 'Mehr' },
 ];
-const FS_TABS = [['wochen', 'Wochen'], ['belastung', 'Belastung'], ['koerper', 'Körper'], ['kraft', 'Kraft'], ['effizienz', 'Effizienz'], ['energie', 'Energie'], ['statistik', 'Statistik'], ['werte', 'Werte'], ['abend', 'Abend']];
+const FS_TABS = [['wochen', 'Wochen'], ['belastung', 'Belastung'], ['koerper', 'Körper'], ['kraft', 'Kraft'], ['effizienz', 'Effizienz'], ['energie', 'Energie'], ['jahr', 'Jahr'], ['statistik', 'Statistik'], ['werte', 'Werte'], ['abend', 'Abend']];
 const FS_KEY = 'milon.fortschritt.tab.v1'; // zuletzt gewählter Unterreiter
 /** Zu welchem Haupt-Tab gehört die Seite? null = Unterseite ohne Leiste (z. B. #/gym/log/…, #/koerper/hrv). */
 function tabOf(name, arg = '') {
@@ -1234,6 +1234,9 @@ function route({ keepScroll = false } = {}) {
       return;
     case 'belastung':
       renderBelastung(); // belastung.js
+      return;
+    case 'jahr':
+      renderJahr(); // jahr.js (v121: Jahres-Heatmap und Höhepunkte)
       return;
     case 'statistik':
       renderStatistik(); // statistik.js
@@ -2107,6 +2110,7 @@ app.addEventListener('click', async (e) => {
   if (act.startsWith('ab-')) { handleAbendAction(act, el); return; } // abend.js
   if (act.startsWith('ar-')) { handleArAction(act, el); return; } // ausruestung.js
   if (act.startsWith('gc-')) { handleGarminAction(act); return; } // garmin.js
+  if (act.startsWith('jr-')) { handleJahrAction(act, el); return; } // jahr.js
   if (act.startsWith('gx-')) { handleGalaxyAction(act, el); return; } // galaxy.js
   if (act.startsWith('rk-')) { handleRkAction(act, el); return; } // radkarte.js
   if (act === 'set-gymday') {
