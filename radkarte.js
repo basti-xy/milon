@@ -376,7 +376,8 @@ function rkInfoHtml() {
   const lauf = eff.laufen.reduce((a, x) => a + x.m, 0);
   if (lauf) km.laufen = lauf;
   const hm = rkData.heatmap?.items || [];
-  const cnt = { heat_rad: hm.filter((x) => x.s === 'rad').length, heat_lauf: hm.filter((x) => x.s === 'lauf').length, x: eff.pts.filter((x) => x.k === 'x').length };
+  const hmCount = (s) => new Set(hm.filter((x) => x.s === s).map((x) => x.id)).size;   // eine Einheit kann mehrere Linien haben (Pausen)
+  const cnt = { heat_rad: hmCount('rad'), heat_lauf: hmCount('lauf'), x: eff.pts.filter((x) => x.k === 'x').length };
   const rows = RK_LAYERS.map(([id, title, col, kind]) => {
     const sub = id === 'orte' ? 'beim Satellitenbild' : km[id] ? `${rkKm(km[id])} km` : cnt[id] ? `${cnt[id]}${id === 'heat_rad' ? ' Fahrten' : id === 'heat_lauf' ? ' Läufe' : ''}` : '';
     return `<button class="rk-layer ${on[id] ? 'is-on' : ''}" data-act="rk-layer" data-id="${id}" aria-pressed="${on[id]}">
